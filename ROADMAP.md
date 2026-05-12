@@ -27,7 +27,7 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [ ] Login attempt throttling
 - [ ] Optional email verification
 
-### M3 - 2006 digg experience pass
+### M3 - 2006 social news experience pass
 - [ ] Classic layout polish in `css/`
 - [ ] Old-school interaction scripts in `js/`
 - [ ] Category side rail and date/range filters

@@ -1,0 +1,612 @@
+/*
+    splunkr.css
+    Main stylesheet for splunkr.
+    Aesthetic: circa-2006 social news aggregator, adapted from the original Digg compact stylesheet.
+    All class names, variables, and comments are splunkr-specific — no third-party branding.
+*/
+
+/* ============================================================
+   RESET / BASE
+   ============================================================ */
+* { margin: 0; padding: 0; }
+body {
+    font-family: Verdana, Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    background: #d8d8d8;
+    color: #333333;
+}
+a            { color: #004ea0; text-decoration: none; }
+a:hover      { text-decoration: underline; }
+a:visited    { color: #6a3d9a; }
+img          { border: 0; }
+ul, ol       { list-style: none; }
+h2           { font-size: 125%; font-weight: bold; }
+h3           { font-size: 115%; font-weight: bold; }
+p            { line-height: 1.5em; }
+strong       { font-weight: bold; }
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+#container {
+    width: 980px;
+    margin: 0 auto;
+    background: #e0e0e0;
+}
+
+#content-area {
+    display: flex;
+    align-items: flex-start;
+    background: #e0e0e0;
+    padding: 0;
+}
+
+#sidebar {
+    width: 168px;
+    flex-shrink: 0;
+    background: #e0e0e0;
+    padding: 10px 0 20px 0;
+    border-right: 1px solid #c0c0c0;
+    min-height: 600px;
+}
+
+#main-col {
+    flex: 1;
+    background: #ffffff;
+    padding: 12px 14px 20px 14px;
+    min-height: 600px;
+}
+
+/* ============================================================
+   HEADER / TOPBAR
+   ============================================================ */
+#header {
+    background: #1a2e4a;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    height: 46px;
+    border-bottom: 3px solid #e06000;
+}
+
+#logo h1 {
+    display: inline;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: -1px;
+}
+#logo h1 a {
+    color: #ffffff;
+    text-decoration: none;
+}
+#logo h1 a:hover { color: #ffa040; text-decoration: none; }
+#tagline {
+    font-size: 10px;
+    color: #8aa8c8;
+    margin-left: 6px;
+    font-style: italic;
+}
+
+#topnav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    list-style: none;
+}
+#topnav li { display: inline; }
+#topnav .topnav-link {
+    color: #c8daf0;
+    font-size: 11px;
+    padding: 3px 7px;
+    text-decoration: none;
+}
+#topnav .topnav-link:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+#topnav .topnav-submit {
+    background: #e06000;
+    color: #ffffff;
+    border-radius: 2px;
+    font-weight: bold;
+    padding: 4px 9px;
+}
+#topnav .topnav-submit:hover {
+    background: #ff7800;
+    text-decoration: none;
+}
+
+/* top-search inline form */
+#top-search {
+    display: inline;
+}
+#top-search .inside {
+    /* label hidden in viewport but visible to screen readers */
+    position: absolute;
+    left: -9999px;
+}
+#top-keywords {
+    width: 130px;
+    padding: 2px 4px;
+    border: 1px solid #3a5070;
+    background: #2a4060;
+    color: #e8e8e8;
+    font-size: 11px;
+}
+#top-keywords:focus {
+    background: #1a2e4a;
+    outline: 1px solid #80a8d0;
+}
+#search-submit {
+    font-size: 10px;
+    padding: 2px 6px;
+    background: #2a4060;
+    color: #c8d8e8;
+    border: 1px solid #3a5070;
+    cursor: pointer;
+}
+
+/* ============================================================
+   CATEGORY STRIP
+   ============================================================ */
+#cat-strip {
+    background: #253d5e;
+    border-bottom: 2px solid #0f1e30;
+    overflow: hidden;
+}
+#cat-strip-nav {
+    display: flex;
+    flex-wrap: wrap;
+    list-style: none;
+    padding: 0 6px;
+}
+#cat-strip-nav li a {
+    display: block;
+    padding: 5px 10px;
+    color: #9ab8d8;
+    font-size: 11px;
+    text-transform: lowercase;
+    text-decoration: none;
+}
+#cat-strip-nav li a:hover,
+#cat-strip-nav li.cat-active a {
+    color: #ffffff;
+    background: #1a2e4a;
+}
+#cat-strip-nav li.cat-active a {
+    font-weight: bold;
+    color: #ffa040;
+}
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+.main-menu {
+    margin: 0;
+    padding: 8px 0 4px 0;
+}
+.main-menu li {
+    font-size: 12px;
+    border-bottom: 1px solid #cccccc;
+}
+.main-menu li a {
+    display: block;
+    padding: 6px 10px;
+    color: #333333;
+    text-decoration: none;
+    font-size: 12px;
+}
+.main-menu li a:hover { background: #d0d0d0; }
+
+#main-vibe a {
+    font-size: 13px !important;
+    font-weight: bold;
+    background: #e06000;
+    color: #ffffff !important;
+    text-align: center;
+    padding: 8px 10px !important;
+}
+#main-vibe a:hover {
+    background: #ff7800 !important;
+    text-decoration: none;
+}
+
+.sidebar-section {
+    padding: 8px 10px;
+    font-size: 11px;
+    color: #555;
+}
+.sidebar-section h4 {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #888888;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+    border-bottom: 1px solid #cccccc;
+    padding-bottom: 3px;
+}
+.category-list li {
+    font-size: 11px;
+}
+.category-list li a {
+    display: block;
+    padding: 2px 4px;
+    color: #004ea0;
+}
+.category-list li a:hover { text-decoration: underline; }
+
+.rss { color: #e06000; font-size: 11px; }
+.rss:hover { text-decoration: underline; }
+
+/* ============================================================
+   STORY CARDS  (.news-summary)
+   ============================================================ */
+.news-summary {
+    position: relative;
+    padding: 10px 0 22px 0;
+    border-bottom: 1px solid #e0e0e0;
+}
+.news-summary:last-child { border-bottom: none; }
+
+/* vibe badge — floated left */
+.news-vibe {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 56px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+}
+
+/* shade classes: the more vibes, the warmer the badge */
+.vibe-count {
+    display: block;
+    background: #f0f0f0;
+    border: 2px solid #cccccc;
+    padding: 4px 2px 2px 2px;
+    font-size: 11px;
+    color: #555555;
+    line-height: 1.1;
+    min-height: 34px;
+}
+.vibe-count strong {
+    display: block;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: -1px;
+    color: #222222;
+    line-height: 1;
+}
+/* shade-1 .. shade-5: matches the original 5-tier system */
+.shade-1 { background: #f8f2c6; border-color: #d8c870; }
+.shade-2 { background: #f6e890; border-color: #c8a840; }
+.shade-3 { background: #f5dd60; border-color: #b89020; }
+.shade-4 { background: #f0cc30; border-color: #a07808; }
+.shade-5 { background: #e8b800; border-color: #906000; color: #fff; }
+.shade-5 strong { color: #ffffff; }
+
+.vibe-it {
+    display: block;
+    margin-top: 2px;
+}
+.vibe-it a,
+.vibe-it span {
+    display: block;
+    background: #e06000;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: bold;
+    text-align: center;
+    padding: 3px 0 5px 0;
+    text-decoration: none;
+    text-transform: lowercase;
+    border: 1px solid #b34d00;
+    cursor: pointer;
+}
+.vibe-it a:hover { background: #ff7800; text-decoration: none; }
+.vibe-it .already-vibed {
+    background: #888888;
+    border-color: #555555;
+    cursor: default;
+    color: #dddddd;
+}
+
+/* story body — leaves room for the badge */
+.news-body {
+    padding-left: 68px;
+    font-size: 85%;
+}
+.news-body h3 {
+    font-size: 115%;
+    font-weight: bold;
+    margin-bottom: 2px;
+    line-height: 1.3;
+}
+.news-body h3 a { color: #004ea0; }
+.news-body h3 a:hover { text-decoration: underline; }
+.news-body h3 a:visited { color: #6a3d9a; }
+.news-body p {
+    margin: 2px 0 0 0;
+    color: #444444;
+    line-height: 1.4em;
+}
+
+.news-submitted {
+    font-size: 85%;
+    color: #888888;
+    margin-bottom: 3px;
+}
+.news-submitted a { color: #666666; }
+.news-submitted a:hover { text-decoration: underline; }
+.news-submitted img { vertical-align: middle; margin-right: 3px; }
+
+.news-details {
+    margin-top: 5px;
+    padding-right: 0;
+    font-size: 85%;
+    color: #888888;
+}
+.news-details .tool {
+    display: inline;
+    margin-right: 10px;
+    color: #555555;
+    padding: 0;
+}
+.news-details .tool:hover { text-decoration: underline; }
+.news-details .comments { font-weight: bold; color: #004ea0; }
+
+/* ============================================================
+   SECTION HEADINGS / SUB-NAV
+   ============================================================ */
+#main-col h2 {
+    font-size: 115%;
+    font-weight: bold;
+    color: #1a2e4a;
+    border-bottom: 2px solid #e06000;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+}
+.tab-nav {
+    font-size: 85%;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #cccccc;
+    padding-bottom: 0;
+}
+.tab-nav a {
+    display: inline-block;
+    padding: 4px 12px;
+    color: #555555;
+    font-size: 11px;
+    border: 1px solid #cccccc;
+    border-bottom: none;
+    background: #e8e8e8;
+    margin-right: 2px;
+    position: relative;
+    bottom: -1px;
+}
+.tab-nav a:hover { background: #d8d8d8; text-decoration: none; }
+.tab-nav a.active {
+    background: #ffffff;
+    color: #1a2e4a;
+    font-weight: bold;
+    border-color: #aaaaaa;
+}
+
+/* ============================================================
+   ITEM DETAIL PAGE
+   ============================================================ */
+.news-full .news-vibe {
+    top: 0;
+}
+.news-full .news-body {
+    padding-left: 74px;
+}
+.news-full h2 {
+    font-size: 140%;
+    font-weight: bold;
+    margin-bottom: 6px;
+    border: none;
+}
+.news-full .news-body h2 a { color: #004ea0; }
+
+/* ============================================================
+   COMMENTS
+   ============================================================ */
+#comments { margin-top: 20px; }
+#comments h2 {
+    font-size: 115%;
+    color: #1a2e4a;
+    border-bottom: 2px solid #e06000;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+}
+
+#comments-list .comment {
+    border-bottom: 1px solid #eeeeee;
+    padding: 8px 0;
+}
+#comments-list .comment:last-child { border-bottom: none; }
+
+.comment-info {
+    font-size: 85%;
+    color: #888888;
+    margin-bottom: 3px;
+    line-height: 160%;
+}
+.comment-info .comment-author {
+    font-weight: bold;
+    color: #333333;
+}
+.comment-info a { color: #666666; }
+
+.comment-body {
+    font-size: 85%;
+    line-height: 140%;
+    color: #333333;
+}
+.comment-body p { margin-bottom: 0.4em; }
+
+#add-comment {
+    margin-top: 16px;
+    border-top: 1px solid #cccccc;
+    padding-top: 12px;
+}
+#add-comment h3 {
+    font-size: 105%;
+    margin-bottom: 8px;
+    color: #1a2e4a;
+}
+#add-comment .login-prompt {
+    font-size: 90%;
+    color: #666666;
+}
+
+/* ============================================================
+   FORMS (submit, login, register, comment)
+   ============================================================ */
+.form-page h2 {
+    border-bottom: 2px solid #e06000;
+    padding-bottom: 4px;
+    margin-bottom: 14px;
+}
+.form-block {
+    margin-bottom: 12px;
+}
+.form-block label {
+    display: block;
+    font-size: 12px;
+    font-weight: bold;
+    color: #333333;
+    margin-bottom: 3px;
+}
+.form-block label .hint {
+    font-weight: normal;
+    color: #888888;
+    font-size: 10px;
+}
+.form-block input[type="text"],
+.form-block input[type="email"],
+.form-block input[type="password"],
+.form-block input[type="url"],
+.form-block textarea,
+.form-block select {
+    width: 380px;
+    max-width: 100%;
+    padding: 4px 6px;
+    border: 1px solid #aaaaaa;
+    font-family: Verdana, Arial, sans-serif;
+    font-size: 12px;
+    color: #333333;
+    background: #ffffff;
+}
+.form-block input[type="text"]:focus,
+.form-block input[type="email"]:focus,
+.form-block input[type="password"]:focus,
+.form-block input[type="url"]:focus,
+.form-block textarea:focus,
+.form-block select:focus {
+    border-color: #004ea0;
+    outline: none;
+}
+.form-block textarea { height: 90px; resize: vertical; }
+.form-block select  { width: auto; }
+
+.btn {
+    padding: 5px 18px;
+    background: #e06000;
+    color: #ffffff;
+    border: 1px solid #b34d00;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: Verdana, Arial, sans-serif;
+}
+.btn:hover { background: #ff7800; }
+.btn-secondary {
+    background: #666666;
+    border-color: #444444;
+}
+.btn-secondary:hover { background: #888888; }
+
+.form-errors {
+    background: #fff0f0;
+    border: 1px solid #ffaaaa;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #cc0000;
+}
+.form-errors ul { margin: 4px 0 0 16px; list-style: disc; }
+
+.form-note {
+    font-size: 11px;
+    color: #666666;
+    margin-top: 8px;
+}
+.form-note a { color: #004ea0; }
+
+/* ============================================================
+   COMPACT VIEW OVERRIDES
+   (matches digg-compact.css structure, renamed selectors)
+   ============================================================ */
+#style-switcher a#normal { display: block !important; }
+#style-switcher a#compact { display: none !important; }
+
+.news-body .news-submitted { font-size: 85%; }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+#footer-bar {
+    background: #1a2e4a;
+    border-top: 3px solid #e06000;
+    padding: 8px 14px;
+    text-align: center;
+    font-size: 10px;
+    color: #8aa8c8;
+    clear: both;
+}
+#footer-bar a { color: #8aa8c8; }
+#footer-bar a:hover { color: #ffffff; }
+
+/* ============================================================
+   NOTICE / INFO MESSAGES
+   ============================================================ */
+.notice {
+    background: #fffbe6;
+    border: 1px solid #e0c040;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #665500;
+}
+.notice.success {
+    background: #efffef;
+    border-color: #60c060;
+    color: #226622;
+}
+.notice.error {
+    background: #fff0f0;
+    border-color: #ffaaaa;
+    color: #cc0000;
+}
+
+/* ============================================================
+   VIBE ANIMATION SHADES
+   (used by vibe.js flash/fade routines)
+   ============================================================ */
+.vibe-flash-1 { background-color: #F8F2C6 !important; }
+.vibe-flash-2 { background-color: #F5E280 !important; }
+.vibe-flash-3 { background-color: #F0CC30 !important; }
+.vibe-flash-4 { background-color: #E8B800 !important; }
+.vibe-flash-5 { background-color: #D0A000 !important; }
+
+.vibe-spy-1 { background-color: #FFFFFF !important; }
+.vibe-spy-2 { background-color: #F1F3F5 !important; }
+.vibe-spy-3 { background-color: #EBEEF1 !important; }
+.vibe-spy-4 { background-color: #DEE2E7 !important; }
+.vibe-spy-5 { background-color: #CCD5DB !important; }

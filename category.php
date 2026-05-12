@@ -1,4 +1,7 @@
 <?php
+/*
+    category.php - stories filtered by category.
+*/
 
 include_once 'config.php';
 include_once 'auth.php';
@@ -7,58 +10,89 @@ $category = $_GET['slug'] ?? null;
 
 if ($category === null || !isset($categories[$category])) {
     http_response_code(404);
-    echo '<h1>category not found</h1>';
+    $page_title = 'category not found';
+    include 'includes/header.php';
+    echo '<p>That category does not exist.</p>';
+    include 'includes/footer.php';
     exit;
 }
 
-$items = fetch_items($category);
+$items        = fetch_items($category);
 $categoryName = resolve_category_name($category);
-
+$page_title   = $categoryName . ' stories';
+include 'includes/header.php';
+echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token()) . '">';
 ?>
-<div id="container">
-    <div id="header">
-        <h1><a href="<?php echo SITE_URL; ?>"><?php echo SITE_NAME; ?></a></h1>
-        <ul>
-            <li><a href="<?php echo SITE_URL; ?>">home</a></li>
-            <li><a href="<?php echo SITE_URL; ?>/faq">about <?php echo SITE_NAME; ?></a></li>
-            <?php if (is_logged_in()): ?>
-                <li><a href="<?php echo SITE_URL; ?>/logout">logout (<?php echo htmlspecialchars(current_user()['username']); ?>)</a></li>
+
+<h2><?php echo htmlspecialchars($categoryName); ?> stories</h2>
+<div class="tab-nav">
+    <a href="<?php echo SITE_URL . '/category/' . rawurlencode($category); ?>" class="active">top</a>
+    <a href="<?php echo SITE_URL; ?>/">all categories</a>
+</div>
+
+<?php if (empty($items)): ?>
+    <p style="color:#888;font-size:90%;padding:20px 0">no stories in this category yet &mdash;
+        <a href="<?php echo SITE_URL; ?>/submit">submit one!</a></p>
+<?php else:
+    foreach ($items as $item):
+        $author = resolve_username($item['submitted_by']);
+        $votes  = (int) $item['votes'];
+        if     ($votes >= 500) $shade = 5;
+        elseif ($votes >= 100) $shade = 4;
+        elseif ($votes >=  50) $shade = 3;
+        elseif ($votes >=  10) $shade = 2;
+        else                   $shade = 1;
+
+        $user_vibed = false;
+        if (is_logged_in()) {
+            $chk = $pdo->prepare('SELECT 1 FROM votes WHERE submission_id = :sid AND user_id = :uid LIMIT 1');
+            $chk->bindValue(':sid', (int) $item['id'], PDO::PARAM_INT);
+            $chk->bindValue(':uid', current_user()['id'], PDO::PARAM_INT);
+            $chk->execute();
+            $user_vibed = (bool) $chk->fetchColumn();
+        }
+?>
+<div class="news-summary" id="enclosure<?php echo (int) $item['id']; ?>">
+    <ul class="news-vibe">
+        <li class="vibe-count shade-<?php echo $shade; ?>" id="main<?php echo (int) $item['id']; ?>">
+            <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" id="vibes<?php echo (int) $item['id']; ?>">
+                <strong id="vibes-strong-<?php echo (int) $item['id']; ?>"><?php echo $votes; ?></strong>
+                vibes
+            </a>
+        </li>
+        <li class="vibe-it" id="diglink<?php echo (int) $item['id']; ?>">
+            <?php if (!is_logged_in()): ?>
+                <a href="<?php echo SITE_URL; ?>/login">vibe it</a>
+            <?php elseif ($user_vibed): ?>
+                <span class="already-vibed">vibed!</span>
             <?php else: ?>
-                <li><a href="<?php echo SITE_URL; ?>/register">register</a></li>
-                <li><a href="<?php echo SITE_URL; ?>/login">login</a></li>
+                <a href="<?php echo SITE_URL . '/vote/' . (int) $item['id']; ?>"
+                   onclick="vibeUp(<?php echo (int) $item['id']; ?>, <?php echo $shade; ?>); return false;">vibe it</a>
+                <form id="vibeform<?php echo (int) $item['id']; ?>" method="post"
+                      action="<?php echo SITE_URL . '/vote/' . (int) $item['id']; ?>" style="display:none">
+                    <?php echo csrf_field(); ?>
+                </form>
             <?php endif; ?>
-        </ul>
-    </div>
+        </li>
+    </ul>
 
-    <h2><?php echo htmlspecialchars($categoryName); ?> stories</h2>
-    <div id="contents">
-        <?php foreach ($items as $item): ?>
-            <div class="news-summary" id="enclosure<?php echo (int) $item['id']; ?>">
-                <div class="news-body">
-                    <h3 id="title<?php echo (int) $item['id']; ?>">
-                        <a href="<?php echo htmlspecialchars($item['url']); ?>"><?php echo htmlspecialchars($item['title']); ?></a>
-                    </h3>
-                    <p class="news-submitted">
-                        submitted by
-                        <a href="<?php echo SITE_URL . '/users/' . rawurlencode(resolve_username($item['submitted_by'])); ?>">
-                            <?php echo htmlspecialchars(resolve_username($item['submitted_by'])); ?>
-                        </a>
-                        <?php echo htmlspecialchars($item['created_at']); ?>
-                    </p>
-                    <p><?php echo htmlspecialchars($item['description']); ?></p>
-                    <div class="news-details">
-                        <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" class="tool comments"><?php echo (int) count_submission_comments($item['id']); ?> comments</a>
-                        <a href="<?php echo SITE_URL . '/vote/' . (int) $item['id']; ?>" class="tool">vibe it</a>
-                    </div>
-                </div>
-                <ul class="news-vibe">
-                    <li class="vibe-count shade-5"><strong><?php echo (int) $item['votes']; ?></strong> vibes</li>
-                </ul>
-            </div>
-        <?php endforeach; ?>
-
-        <?php if (count($items) === 0): ?>
-            <p>No stories in this category yet. Be the first to submit one.</p>
+    <div class="news-body">
+        <h3 id="title<?php echo (int) $item['id']; ?>">
+            <a href="<?php echo htmlspecialchars($item['url']); ?>"><?php echo htmlspecialchars($item['title']); ?></a>
+        </h3>
+        <p class="news-submitted">
+            submitted by
+            <a href="<?php echo SITE_URL . '/users/' . rawurlencode($author); ?>"><?php echo htmlspecialchars($author); ?></a>
+            &mdash; <?php echo htmlspecialchars($item['created_at']); ?>
+        </p>
+        <?php if ($item['description'] !== ''): ?>
+        <p><?php echo htmlspecialchars($item['description']); ?></p>
         <?php endif; ?>
+        <div class="news-details">
+            <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" class="tool comments"><?php echo (int) count_submission_comments($item['id']); ?> comments</a>
+        </div>
     </div>
 </div>
+<?php endforeach; endif; ?>
+
+<?php include 'includes/footer.php'; ?>
