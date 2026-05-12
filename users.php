@@ -34,6 +34,26 @@ $stats = fetch_user_stats($profile_user['id']);
 $items = fetch_user_submissions($username);
 
 $is_own_profile = is_logged_in() && current_user()['id'] === (int) $profile_user['id'];
+$invite_notice = '';
+$invite_error = '';
+$invite_code = null;
+
+if ($is_own_profile && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf();
+    if (($_POST['action'] ?? '') === 'generate_invite') {
+        $invite_result = create_invite_code_for_user((int) $profile_user['id']);
+        if ($invite_result['ok']) {
+            $invite_code = $invite_result['code'];
+            $invite_notice = !empty($invite_result['existing'])
+                ? 'you already had an invite code for this month.'
+                : 'invite code generated.';
+        } else {
+            $invite_error = $invite_result['error'];
+        }
+    }
+}
+
+$current_invite = $is_own_profile ? fetch_current_invite_code_for_user((int) $profile_user['id']) : null;
 
 $page_title = htmlspecialchars($profile_user['username']) . '\'s profile';
 
@@ -63,6 +83,29 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
     <p class="profile-own-notice">this is your profile.</p>
     <?php endif; ?>
 </div><!-- /.profile-header -->
+
+<?php if ($is_own_profile): ?>
+<div class="admin-panel">
+    <h3>invite code</h3>
+    <p class="admin-note">you can generate one invite code on your monthly anniversary. if you're an admin, you can generate one any time.</p>
+    <?php if ($invite_notice): ?>
+    <p class="admin-note"><?php echo htmlspecialchars($invite_notice); ?></p>
+    <?php endif; ?>
+    <?php if ($invite_error): ?>
+    <div class="form-errors"><ul><li><?php echo htmlspecialchars($invite_error); ?></li></ul></div>
+    <?php endif; ?>
+    <?php if ($invite_code): ?>
+    <p>Your invite code: <strong><?php echo htmlspecialchars($invite_code); ?></strong></p>
+    <?php elseif ($current_invite): ?>
+    <p>Your current invite code this month: <strong><?php echo htmlspecialchars($current_invite['code']); ?></strong></p>
+    <?php endif; ?>
+    <form method="post" action="<?php echo SITE_URL; ?>/users/<?php echo rawurlencode($profile_user['username']); ?>" class="admin-inline-form">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="action" value="generate_invite"/>
+        <button type="submit" class="btn">generate invite code</button>
+    </form>
+</div>
+<?php endif; ?>
 
 <h2 class="profile-submissions-heading">submissions by <?php echo htmlspecialchars($profile_user['username']); ?></h2>
 

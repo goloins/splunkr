@@ -12,13 +12,14 @@ if (is_logged_in()) {
 }
 
 $errors = [];
-$form   = ['username' => '', 'email' => ''];
+$form   = ['username' => '', 'email' => '', 'invite_code' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
 
     $form['username'] = trim($_POST['username'] ?? '');
     $form['email']    = trim($_POST['email']    ?? '');
+    $form['invite_code'] = trim($_POST['invite_code'] ?? '');
     $password         = $_POST['password']      ?? '';
 
     if ($form['username'] === '' || strlen($form['username']) < 3) {
@@ -38,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors)) {
-        $result = register_user($form['username'], $form['email'], $password);
+        $result = register_user($form['username'], $form['email'], $password, $form['invite_code']);
         if ($result['ok']) {
             header('Location: ' . SITE_URL . '/');
             exit;
@@ -53,6 +54,10 @@ include 'includes/header.php';
 
 <div class="form-page">
     <h2>create an account</h2>
+
+    <?php if (!is_public_signup_enabled()): ?>
+    <p class="form-note">public signup is currently invite-only. Enter a valid invite code to continue.</p>
+    <?php endif; ?>
 
     <?php if ($errors): ?>
     <div class="form-errors">
@@ -82,6 +87,11 @@ include 'includes/header.php';
         <div class="form-block">
             <label for="password">password <span class="hint">(8 characters minimum)</span></label>
             <input type="password" id="password" name="password" required/>
+        </div>
+
+        <div class="form-block">
+            <label for="invite_code">invite code <span class="hint"><?php echo is_public_signup_enabled() ? '(optional)' : '(required while signup is invite-only)'; ?></span></label>
+            <input type="text" id="invite_code" name="invite_code" maxlength="32" value="<?php echo htmlspecialchars($form['invite_code']); ?>"/>
         </div>
 
         <div class="form-block">

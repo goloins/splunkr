@@ -17,6 +17,8 @@ Admins review queue items and move them through:
 
 Public moderation transparency is exposed at `/mod_actions`, which shows the moderation audit trail with sensitive IP data masked.
 
+Account access is also settings-driven: admins can toggle public signup from `/admin`, and invite codes are required whenever signup is closed.
+
 ## Admin Routes
 
 - `/admin` dashboard
@@ -28,6 +30,8 @@ Public moderation transparency is exposed at `/mod_actions`, which shows the mod
 - `/admin/ips` manage IP bans
 - `/admin/bots` manage bot allow/block rules
 - `/mod_actions` public moderation audit trail and transparency page
+
+The admin dashboard also includes a public signup toggle and an invite-code generator for administrators.
 
 Routing is handled by `.htaccess` with:
 
@@ -44,6 +48,8 @@ Routing is handled by `.htaccess` with:
 - `banned_domains`: submission domain bans
 - `bot_rules`: user-agent pattern allow/block rules
 - `mod_actions`: moderation audit trail for bans, unbans, and queue quick actions
+- `site_settings`: global toggles such as public signup on/off
+- `invite_codes`: invite issuance and redemption records
 
 `moderation_queue` includes:
 
@@ -112,6 +118,7 @@ Blocked bot write attempts are sent to the `mod` queue.
 2. Queue entries may contain user-submitted text excerpts; treat exports/logs accordingly.
 3. Queue status changes are moderator-facing workflow controls and should be considered operational records.
 4. Public audit entries on `/mod_actions` intentionally mask IP addresses while preserving the action, reason, moderator, and target user/domain where applicable.
+5. Invite code generation is restricted to monthly anniversaries for regular users; admins can generate codes at any time.
 
 ## Known Gaps
 

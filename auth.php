@@ -44,25 +44,71 @@ function find_user_by_email($email) {
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-function register_user($username, $email, $password) {
+function register_user($username, $email, $password, $inviteCode = '') {
     global $pdo;
 
     if (find_user_by_username($username) || find_user_by_email($email)) {
         return ['ok' => false, 'error' => 'Username or email is already in use.'];
     }
 
+    $inviteCode = function_exists('normalize_invite_code') ? normalize_invite_code((string) $inviteCode) : trim((string) $inviteCode);
+    $signupOpen = function_exists('is_public_signup_enabled') ? is_public_signup_enabled() : true;
+
+    if (!$signupOpen && $inviteCode === '') {
+        return ['ok' => false, 'error' => 'An invite code is required to register right now.'];
+    }
+
+    if ($inviteCode !== '') {
+        $invite = $pdo->prepare('SELECT id, redeemed_by FROM invite_codes WHERE code = :code LIMIT 1');
+        $invite->bindValue(':code', $inviteCode, PDO::PARAM_STR);
+        $invite->execute();
+        $inviteRow = $invite->fetch(PDO::FETCH_ASSOC);
+
+        if (!$inviteRow) {
+            return ['ok' => false, 'error' => 'That invite code is not valid.'];
+        }
+
+        if (!empty($inviteRow['redeemed_by'])) {
+            return ['ok' => false, 'error' => 'That invite code has already been used.'];
+        }
+    }
+
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-    $stmt = $pdo->prepare('INSERT INTO users (username, email, password_hash, created_at) VALUES (:username, :email, :password_hash, NOW())');
-    $stmt->bindValue(':username', $username, PDO::PARAM_STR);
-    $stmt->bindValue(':email', $email, PDO::PARAM_STR);
-    $stmt->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+    try {
+        $pdo->beginTransaction();
 
-    if (!$stmt->execute()) {
+        $stmt = $pdo->prepare('INSERT INTO users (username, email, password_hash, created_at) VALUES (:username, :email, :password_hash, NOW())');
+        $stmt->bindValue(':username', $username, PDO::PARAM_STR);
+        $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+        $stmt->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+
+        if (!$stmt->execute()) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Unable to create account right now.'];
+        }
+
+        $userId = (int) $pdo->lastInsertId();
+
+        if ($inviteCode !== '') {
+            $redeem = $pdo->prepare('UPDATE invite_codes SET redeemed_by = :redeemed_by, redeemed_at = NOW() WHERE code = :code AND redeemed_by IS NULL');
+            $redeem->bindValue(':redeemed_by', $userId, PDO::PARAM_INT);
+            $redeem->bindValue(':code', $inviteCode, PDO::PARAM_STR);
+
+            if (!$redeem->execute() || $redeem->rowCount() === 0) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'That invite code could not be redeemed.'];
+            }
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         return ['ok' => false, 'error' => 'Unable to create account right now.'];
     }
 
-    $userId = (int) $pdo->lastInsertId();
     session_regenerate_id(true);
     $_SESSION['user'] = [
         'id' => $userId,

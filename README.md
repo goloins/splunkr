@@ -9,6 +9,8 @@ Current goal: preserve the old-school submission and voting vibe while keeping t
 Implemented:
 - Homepage, category, upcoming, item detail, and saved-stories pages
 - Registration/login/logout with session auth and CSRF protection
+- Invite-only registration with an admin toggle for public signup
+- Monthly user invite codes plus admin-generated invite codes
 - Story submit flow, comments, and voting (`vibe`) endpoints
 - RSS feeds: site-wide, per-category, and per-user
 - User profile pages (`/users/{username}`)
@@ -63,6 +65,13 @@ Still open:
 - `/register` -> `register.php`
 - `/login` -> `login.php`
 - `/logout` -> `logout.php`
+
+## Account Access
+
+- Public signup can be turned on or off from `/admin`
+- When signup is invite-only, `/register` requires a valid invite code
+- Users can generate one invite code on their monthly anniversary from their profile page
+- Admins can generate invite codes whenever from `/admin`
 
 ## Moderation and Abuse Controls
 

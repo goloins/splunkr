@@ -12,6 +12,34 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS site_settings (
+    setting_key VARCHAR(64) NOT NULL PRIMARY KEY,
+    setting_value VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO site_settings (setting_key, setting_value)
+VALUES ('public_signup_enabled', '0')
+ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = CURRENT_TIMESTAMP;
+
+CREATE TABLE IF NOT EXISTS invite_codes (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code CHAR(16) NOT NULL,
+    created_by INT UNSIGNED NOT NULL,
+    redeemed_by INT UNSIGNED DEFAULT NULL,
+    redeemed_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_invite_codes_code (code),
+    KEY idx_invite_codes_created_by_created_at (created_by, created_at),
+    KEY idx_invite_codes_redeemed_by (redeemed_by),
+    CONSTRAINT fk_invite_codes_created_by FOREIGN KEY (created_by)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_invite_codes_redeemed_by FOREIGN KEY (redeemed_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS banned_users (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id INT UNSIGNED NOT NULL,

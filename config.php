@@ -97,6 +97,172 @@ function resolve_username($user_id) {
     return $stmt->fetchColumn();
 }
 
+function get_site_setting(string $key, $default = null) {
+    global $pdo;
+    static $cache = [];
+
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+
+    $stmt = $pdo->prepare('SELECT setting_value FROM site_settings WHERE setting_key = :setting_key LIMIT 1');
+    $stmt->bindValue(':setting_key', $key, PDO::PARAM_STR);
+    $stmt->execute();
+    $value = $stmt->fetchColumn();
+
+    $cache[$key] = ($value === false) ? $default : $value;
+    return $cache[$key];
+}
+
+function set_site_setting(string $key, string $value): bool {
+    global $pdo;
+
+    $stmt = $pdo->prepare(
+        'INSERT INTO site_settings (setting_key, setting_value, updated_at)
+         VALUES (:setting_key, :setting_value, NOW())
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()'
+    );
+    $stmt->bindValue(':setting_key', $key, PDO::PARAM_STR);
+    $stmt->bindValue(':setting_value', $value, PDO::PARAM_STR);
+
+    return $stmt->execute();
+}
+
+function is_public_signup_enabled(): bool {
+    return get_site_setting('public_signup_enabled', '0') === '1';
+}
+
+function normalize_invite_code(string $code): string {
+    return strtoupper(preg_replace('/[^a-zA-Z0-9]/', '', trim($code)));
+}
+
+function fetch_user_invite_context(int $user_id): ?array {
+    global $pdo;
+
+    $stmt = $pdo->prepare('SELECT id, username, created_at, is_admin FROM users WHERE id = :user_id LIMIT 1');
+    $stmt->bindValue(':user_id', $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $user ?: null;
+}
+
+function fetch_current_invite_code_for_user(int $user_id): ?array {
+    global $pdo;
+
+    $stmt = $pdo->prepare(
+        'SELECT id, code, created_by, redeemed_by, redeemed_at, created_at
+         FROM invite_codes
+         WHERE created_by = :user_id
+           AND YEAR(created_at) = YEAR(NOW())
+           AND MONTH(created_at) = MONTH(NOW())
+         ORDER BY created_at DESC
+         LIMIT 1'
+    );
+    $stmt->bindValue(':user_id', $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $invite = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $invite ?: null;
+}
+
+function is_monthly_invite_anniversary(string $created_at): bool {
+    $joined = new DateTimeImmutable($created_at);
+    $now = new DateTimeImmutable('now');
+
+    $months_since_join = ((int) $now->format('Y') - (int) $joined->format('Y')) * 12 + ((int) $now->format('n') - (int) $joined->format('n'));
+    if ($months_since_join < 1) {
+        return false;
+    }
+
+    $join_day = (int) $joined->format('j');
+    $current_day = (int) $now->format('j');
+    $anniversary_day = min($join_day, (int) $now->format('t'));
+
+    return $current_day === $anniversary_day;
+}
+
+function create_invite_code_for_user(int $user_id): array {
+    global $pdo;
+
+    $user = fetch_user_invite_context($user_id);
+    if (!$user) {
+        return ['ok' => false, 'error' => 'User not found.'];
+    }
+
+    $is_admin_user = (int) $user['is_admin'] === 1;
+    if (!$is_admin_user) {
+        $existing = fetch_current_invite_code_for_user($user_id);
+        if ($existing) {
+            return ['ok' => true, 'code' => $existing['code'], 'existing' => true];
+        }
+
+        if (!is_monthly_invite_anniversary((string) $user['created_at'])) {
+            return ['ok' => false, 'error' => 'Invite codes can only be generated on your monthly anniversary.'];
+        }
+    }
+
+    try {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $code = strtoupper(bin2hex(random_bytes(8)));
+
+            try {
+                $stmt = $pdo->prepare('INSERT INTO invite_codes (code, created_by, created_at) VALUES (:code, :created_by, NOW())');
+                $stmt->bindValue(':code', $code, PDO::PARAM_STR);
+                $stmt->bindValue(':created_by', $user_id, PDO::PARAM_INT);
+                $stmt->execute();
+
+                return ['ok' => true, 'code' => $code, 'existing' => false];
+            } catch (PDOException $e) {
+                if ($e->getCode() !== '23000') {
+                    break;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Unable to generate an invite code right now.'];
+    }
+
+    return ['ok' => false, 'error' => 'Unable to generate an invite code right now.'];
+}
+
+function redeem_invite_code(string $invite_code, int $redeemed_by_user_id): array {
+    global $pdo;
+
+    $invite_code = normalize_invite_code($invite_code);
+    if ($invite_code === '') {
+        return ['ok' => false, 'error' => 'Enter a valid invite code.'];
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT id, redeemed_by
+         FROM invite_codes
+         WHERE code = :code
+         LIMIT 1'
+    );
+    $stmt->bindValue(':code', $invite_code, PDO::PARAM_STR);
+    $stmt->execute();
+
+    $invite = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$invite) {
+        return ['ok' => false, 'error' => 'That invite code is not valid.'];
+    }
+
+    if (!empty($invite['redeemed_by'])) {
+        return ['ok' => false, 'error' => 'That invite code has already been used.'];
+    }
+
+    $update = $pdo->prepare('UPDATE invite_codes SET redeemed_by = :redeemed_by, redeemed_at = NOW() WHERE id = :id AND redeemed_by IS NULL');
+    $update->bindValue(':redeemed_by', $redeemed_by_user_id, PDO::PARAM_INT);
+    $update->bindValue(':id', (int) $invite['id'], PDO::PARAM_INT);
+
+    if (!$update->execute() || $update->rowCount() === 0) {
+        return ['ok' => false, 'error' => 'That invite code could not be redeemed.'];
+    }
+
+    return ['ok' => true];
+}
+
 /* comment logic.
     comments table structure:
 
