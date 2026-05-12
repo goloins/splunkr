@@ -358,6 +358,17 @@ strong       { font-weight: bold; }
 }
 .news-details .tool:hover { text-decoration: underline; }
 .news-details .comments { font-weight: bold; color: #004ea0; }
+/* make save/unsave submit buttons look like the other .tool items */
+.news-details button.tool {
+    background: none;
+    border: none;
+    font: inherit;
+    font-size: inherit;
+    cursor: pointer;
+    padding: 0;
+    color: #555555;
+}
+.news-details button.tool:hover { text-decoration: underline; color: #555555; }
 
 /* ============================================================
    SECTION HEADINGS / SUB-NAV

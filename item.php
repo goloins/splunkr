@@ -61,12 +61,14 @@ else                   $shade = 1;
 
 // ---- has the current user already vibed this? ----
 $user_vibed = false;
+$is_saved   = false;
 if (is_logged_in()) {
     $chk = $pdo->prepare('SELECT 1 FROM votes WHERE submission_id = :sid AND user_id = :uid LIMIT 1');
     $chk->bindValue(':sid', $id, PDO::PARAM_INT);
     $chk->bindValue(':uid', current_user()['id'], PDO::PARAM_INT);
     $chk->execute();
     $user_vibed = (bool) $chk->fetchColumn();
+    $is_saved   = is_saved($id, current_user()['id']);
 }
 
 $page_title = htmlspecialchars($item['title']);
@@ -115,6 +117,13 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
         <div class="news-details">
             <a href="#comments" class="tool comments"><?php echo $comment_count; ?> comment<?php echo $comment_count !== 1 ? 's' : ''; ?></a>
             <a href="<?php echo htmlspecialchars($item['url']); ?>" class="tool" rel="nofollow noopener">visit link &rarr;</a>
+            <?php if (is_logged_in()): ?>
+            <form method="post" action="<?php echo SITE_URL . '/save/' . $id; ?>" style="display:inline">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="back" value="/item/<?php echo $id; ?>"/>
+                <button type="submit" class="tool"><?php echo $is_saved ? 'unsave' : 'save'; ?></button>
+            </form>
+            <?php endif; ?>
         </div>
     </div>
 </div>

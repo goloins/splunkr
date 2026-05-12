@@ -15,27 +15,27 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [ ] Fix remaining homepage TODO markers and visual parity details
 
 ### M1 - core product loop
-- [ ] Submit link page (`submit.php`) + validation
-- [ ] Item details page (`item.php`) with full comments list
-- [ ] Vote endpoint (`vote.php`) with one-vote-per-user enforcement
-- [ ] Increment/decrement vote counters safely
-- [ ] Sort modes (`top`, `new`, `upcoming`)
+- [x] Submit link page (`submit.php`) + validation
+- [x] Item details page (`item.php`) with full comments list
+- [x] Vote endpoint (`vote.php`) with one-vote-per-user enforcement
+- [x] Increment/decrement vote counters safely
+- [x] Sort modes (`top`, `new`, `upcoming`)
 
 ### M2 - anti-abuse + trust
-- [ ] CSRF tokens for all write actions
+- [x] CSRF tokens for all write actions
 - [ ] Basic spam heuristics + URL/domain cooldowns
 - [ ] Login attempt throttling
 - [ ] Optional email verification
 
 ### M3 - 2006 social news experience pass
-- [ ] Classic layout polish in `css/`
-- [ ] Old-school interaction scripts in `js/`
+- [x] Classic layout polish in `css/`
+- [x] Old-school interaction scripts in `js/`
 - [ ] Category side rail and date/range filters
-- [ ] RSS feed pages in `rss/`
+- [x] RSS feed pages in `rss/` (site feed, per-category, per-user)
 
 ### M4 - social/community depth
-- [ ] User profile pages (`/users/{username}`)
-- [ ] Saved stories / history
+- [ ] User profile pages (`/users/{username}`) — _should include RSS link to `/rss/user/{username}` (route already live)_
+- [x] Saved stories / history
 - [ ] Admin/mod queue for flagged content
 
 ## Open Questions

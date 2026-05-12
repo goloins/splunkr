@@ -57,3 +57,18 @@ CREATE TABLE IF NOT EXISTS votes (
     UNIQUE KEY uq_votes_submission_user (submission_id, user_id),
     KEY idx_votes_user_created (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS saved_stories (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    submission_id INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_saved_user FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_saved_submission FOREIGN KEY (submission_id)
+        REFERENCES submissions(id)
+        ON DELETE CASCADE,
+    UNIQUE KEY uq_saved_user_submission (user_id, submission_id),
+    KEY idx_saved_user_created (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

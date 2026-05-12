@@ -137,3 +137,54 @@ function resolve_category_name($category_key) {
     global $categories;
     return isset($categories[$category_key]) ? $categories[$category_key] : 'Unknown';
 }
+
+// upcoming feed: all submissions by newest first
+function fetch_items_upcoming($limit = null) {
+    global $pdo;
+    $limit = $limit ?? HOMEPAGE_ITEMS_PER_PAGE;
+    $stmt = $pdo->prepare('SELECT * FROM submissions ORDER BY created_at DESC LIMIT :limit');
+    $stmt->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// fetch all submissions by a given username (for RSS / profile)
+function fetch_user_submissions($username, $limit = 25) {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT s.* FROM submissions s
+         JOIN users u ON u.id = s.submitted_by
+         WHERE u.username = :username
+         ORDER BY s.created_at DESC
+         LIMIT :limit'
+    );
+    $stmt->bindValue(':username', $username, PDO::PARAM_STR);
+    $stmt->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// saved stories for a user
+function fetch_saved_items($user_id, $limit = 25) {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT s.* FROM submissions s
+         JOIN saved_stories ss ON ss.submission_id = s.id
+         WHERE ss.user_id = :uid
+         ORDER BY ss.created_at DESC
+         LIMIT :limit'
+    );
+    $stmt->bindValue(':uid', (int) $user_id, PDO::PARAM_INT);
+    $stmt->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function is_saved($submission_id, $user_id) {
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT 1 FROM saved_stories WHERE submission_id = :sid AND user_id = :uid LIMIT 1');
+    $stmt->bindValue(':sid', (int) $submission_id, PDO::PARAM_INT);
+    $stmt->bindValue(':uid', (int) $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return (bool) $stmt->fetchColumn();
+}

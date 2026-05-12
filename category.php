@@ -44,12 +44,14 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
         else                   $shade = 1;
 
         $user_vibed = false;
+        $is_saved   = false;
         if (is_logged_in()) {
             $chk = $pdo->prepare('SELECT 1 FROM votes WHERE submission_id = :sid AND user_id = :uid LIMIT 1');
             $chk->bindValue(':sid', (int) $item['id'], PDO::PARAM_INT);
             $chk->bindValue(':uid', current_user()['id'], PDO::PARAM_INT);
             $chk->execute();
             $user_vibed = (bool) $chk->fetchColumn();
+            $is_saved   = is_saved((int) $item['id'], current_user()['id']);
         }
 ?>
 <div class="news-summary" id="enclosure<?php echo (int) $item['id']; ?>">
@@ -90,6 +92,13 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
         <?php endif; ?>
         <div class="news-details">
             <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" class="tool comments"><?php echo (int) count_submission_comments($item['id']); ?> comments</a>
+            <?php if (is_logged_in()): ?>
+            <form method="post" action="<?php echo SITE_URL . '/save/' . (int) $item['id']; ?>" style="display:inline">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="back" value="/category/<?php echo rawurlencode($category); ?>"/>
+                <button type="submit" class="tool"><?php echo $is_saved ? 'unsave' : 'save'; ?></button>
+            </form>
+            <?php endif; ?>
         </div>
     </div>
 </div>
