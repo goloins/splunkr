@@ -28,6 +28,7 @@ if ($id <= 0) {
 
 $action_block = get_action_block_reason('save');
 if ($action_block !== null) {
+    enqueue_moderation_item('mod', 'save_attempt', $id > 0 ? $id : null, 'blocked_save', $action_block, 'Save/unsave attempt blocked by policy.');
     http_response_code(403);
     die($action_block);
 }

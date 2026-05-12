@@ -42,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
     $action_block = get_action_block_reason('comment');
     if ($action_block !== null) {
         $comment_errors[] = $action_block;
+        enqueue_moderation_item('mod', 'comment_attempt', null, 'blocked_comment', $action_block, (string) ($_POST['comment'] ?? ''));
     }
     $content = trim($_POST['comment'] ?? '');
     if ($content === '') {
@@ -52,6 +53,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
         $comment_errors[] = 'Your comment contains prohibited content.';
     } else {
         add_comment($id, current_user()['id'], $content);
+        $new_comment_id = (int) $pdo->lastInsertId();
+        $suspicious_hits = find_suspicious_hits($content);
+        if (!empty($suspicious_hits)) {
+            enqueue_moderation_item(
+                'suspicious',
+                'comment',
+                $new_comment_id,
+                'suspicious_comment',
+                'Comment matched suspicious phrase(s): ' . implode(', ', $suspicious_hits),
+                $content,
+                ['hits' => $suspicious_hits, 'submission_id' => $id]
+            );
+        }
         header('Location: ' . SITE_URL . '/item/' . $id . '#comments');
         exit;
     }

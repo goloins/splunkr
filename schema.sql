@@ -78,6 +78,41 @@ CREATE TABLE IF NOT EXISTS wordfilter_rules (
     KEY idx_wordfilter_enabled_phrase (enabled, phrase)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS suspicious_rules (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    phrase VARCHAR(255) NOT NULL,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_suspicious_phrase (phrase),
+    KEY idx_suspicious_enabled_phrase (enabled, phrase)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS moderation_queue (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    queue_type ENUM('mod','suspicious') NOT NULL DEFAULT 'mod',
+    status ENUM('pending','dismissed','acted') NOT NULL DEFAULT 'pending',
+    item_type ENUM('submission','comment','submission_attempt','comment_attempt','vote_attempt','save_attempt') NOT NULL,
+    item_id INT UNSIGNED DEFAULT NULL,
+    user_id INT UNSIGNED DEFAULT NULL,
+    username VARCHAR(30) DEFAULT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    user_agent VARCHAR(255) DEFAULT NULL,
+    reason_code VARCHAR(100) NOT NULL,
+    reason_text VARCHAR(255) NOT NULL,
+    content_excerpt TEXT,
+    meta_json JSON DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP NULL DEFAULT NULL,
+    reviewed_by INT UNSIGNED DEFAULT NULL,
+    CONSTRAINT fk_modqueue_reviewed_by FOREIGN KEY (reviewed_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+    KEY idx_modqueue_queue_status_created (queue_type, status, created_at),
+    KEY idx_modqueue_item (item_type, item_id),
+    KEY idx_modqueue_user (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS submissions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,

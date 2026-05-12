@@ -676,3 +676,141 @@ function get_action_block_reason(string $context = 'write', string $submission_u
 
     return null;
 }
+
+function fetch_suspicious_rules(): array {
+    global $pdo;
+    $stmt = $pdo->query('SELECT id, phrase, enabled, created_at, updated_at FROM suspicious_rules ORDER BY phrase ASC');
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function normalize_suspicious_phrase(string $phrase): string {
+    $phrase = trim($phrase);
+    $phrase = preg_replace('/\s+/u', ' ', $phrase);
+    return mb_strtolower($phrase, 'UTF-8');
+}
+
+function add_suspicious_rule(string $phrase, int $enabled = 1): array {
+    global $pdo;
+    $phrase = normalize_suspicious_phrase($phrase);
+    if ($phrase === '') {
+        return ['ok' => false, 'error' => 'Enter a suspicious phrase.'];
+    }
+
+    try {
+        $stmt = $pdo->prepare('INSERT INTO suspicious_rules (phrase, enabled, created_at, updated_at) VALUES (:phrase, :enabled, NOW(), NOW())');
+        $stmt->bindValue(':phrase', $phrase, PDO::PARAM_STR);
+        $stmt->bindValue(':enabled', $enabled ? 1 : 0, PDO::PARAM_INT);
+        $stmt->execute();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return ['ok' => false, 'error' => 'That suspicious phrase already exists.'];
+        }
+        throw $e;
+    }
+
+    return ['ok' => true];
+}
+
+function toggle_suspicious_rule(int $id, int $enabled): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE suspicious_rules SET enabled = :enabled, updated_at = NOW() WHERE id = :id');
+    $stmt->bindValue(':enabled', $enabled ? 1 : 0, PDO::PARAM_INT);
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+function delete_suspicious_rule(int $id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM suspicious_rules WHERE id = :id');
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+function find_suspicious_hits(string $text): array {
+    global $pdo;
+    $lower = mb_strtolower($text, 'UTF-8');
+    $stmt = $pdo->query('SELECT phrase FROM suspicious_rules WHERE enabled = 1 ORDER BY phrase ASC');
+    $hits = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $phrase) {
+        $phrase = trim((string) $phrase);
+        if ($phrase === '') {
+            continue;
+        }
+        if (mb_strpos($lower, mb_strtolower($phrase, 'UTF-8'), 0, 'UTF-8') !== false) {
+            $hits[] = $phrase;
+        }
+    }
+    return array_values(array_unique($hits));
+}
+
+function enqueue_moderation_item(
+    string $queue_type,
+    string $item_type,
+    ?int $item_id,
+    string $reason_code,
+    string $reason_text,
+    string $content_excerpt = '',
+    array $meta = []
+): bool {
+    global $pdo;
+    $user = function_exists('current_user') ? current_user() : null;
+    $stmt = $pdo->prepare(
+        'INSERT INTO moderation_queue
+         (queue_type, status, item_type, item_id, user_id, username, ip_address, user_agent, reason_code, reason_text, content_excerpt, meta_json, created_at)
+         VALUES (:queue_type, :status, :item_type, :item_id, :user_id, :username, :ip_address, :user_agent, :reason_code, :reason_text, :content_excerpt, :meta_json, NOW())'
+    );
+    $stmt->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
+    $stmt->bindValue(':status', 'pending', PDO::PARAM_STR);
+    $stmt->bindValue(':item_type', $item_type, PDO::PARAM_STR);
+    if ($item_id === null) {
+        $stmt->bindValue(':item_id', null, PDO::PARAM_NULL);
+    } else {
+        $stmt->bindValue(':item_id', $item_id, PDO::PARAM_INT);
+    }
+    if ($user && isset($user['id'])) {
+        $stmt->bindValue(':user_id', (int) $user['id'], PDO::PARAM_INT);
+        $stmt->bindValue(':username', (string) ($user['username'] ?? ''), PDO::PARAM_STR);
+    } else {
+        $stmt->bindValue(':user_id', null, PDO::PARAM_NULL);
+        $stmt->bindValue(':username', null, PDO::PARAM_NULL);
+    }
+    $stmt->bindValue(':ip_address', request_ip_address() ?: null, request_ip_address() === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $ua = request_user_agent();
+    $stmt->bindValue(':user_agent', $ua === '' ? null : mb_substr($ua, 0, 255), $ua === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $stmt->bindValue(':reason_text', mb_substr($reason_text, 0, 255), PDO::PARAM_STR);
+    $excerpt = trim($content_excerpt);
+    $stmt->bindValue(':content_excerpt', $excerpt === '' ? null : mb_substr($excerpt, 0, 5000), $excerpt === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $meta_json = empty($meta) ? null : json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $stmt->bindValue(':meta_json', $meta_json, $meta_json === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    return $stmt->execute();
+}
+
+function fetch_moderation_items(string $queue_type = 'mod', string $status = 'pending', int $limit = 200): array {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT mq.*, reviewer.username AS reviewed_by_username
+         FROM moderation_queue mq
+         LEFT JOIN users reviewer ON reviewer.id = mq.reviewed_by
+         WHERE mq.queue_type = :queue_type AND mq.status = :status
+         ORDER BY mq.created_at DESC
+         LIMIT :limit'
+    );
+    $stmt->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
+    $stmt->bindValue(':status', $status, PDO::PARAM_STR);
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function review_moderation_item(int $id, string $status, int $reviewed_by): bool {
+    if (!in_array($status, ['dismissed', 'acted'], true)) {
+        return false;
+    }
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE moderation_queue SET status = :status, reviewed_at = NOW(), reviewed_by = :reviewed_by WHERE id = :id');
+    $stmt->bindValue(':status', $status, PDO::PARAM_STR);
+    $stmt->bindValue(':reviewed_by', $reviewed_by, PDO::PARAM_INT);
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
+}

@@ -25,6 +25,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action_block = get_action_block_reason('submit', $form['url']);
     if ($action_block !== null) {
         $errors[] = $action_block;
+        enqueue_moderation_item(
+            'mod',
+            'submission_attempt',
+            null,
+            'blocked_submit',
+            $action_block,
+            trim($form['title'] . "\n" . $form['url'] . "\n" . $form['description'])
+        );
     }
 
     // validate
@@ -86,6 +94,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bindValue(':user_id',     current_user()['id'], PDO::PARAM_INT);
         $stmt->execute();
         $new_id = (int) $pdo->lastInsertId();
+
+        $suspicious_hits = find_suspicious_hits($form['title'] . "\n" . $form['description'] . "\n" . $form['url']);
+        if (!empty($suspicious_hits)) {
+            enqueue_moderation_item(
+                'suspicious',
+                'submission',
+                $new_id,
+                'suspicious_submission',
+                'Submission matched suspicious phrase(s): ' . implode(', ', $suspicious_hits),
+                trim($form['title'] . "\n" . $form['url'] . "\n" . $form['description']),
+                ['hits' => $suspicious_hits]
+            );
+        }
+
         header('Location: ' . SITE_URL . '/item/' . $new_id);
         exit;
     }

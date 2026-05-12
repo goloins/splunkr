@@ -604,6 +604,15 @@ strong    { font-weight: bold; }
     font-family: Verdana, Arial, sans-serif;
 }
 .admin-table .tool:hover { text-decoration: underline; }
+.admin-excerpt {
+    max-width: 340px;
+    max-height: 110px;
+    overflow: auto;
+    font-size: 10px;
+    line-height: 1.4;
+    color: #333333;
+    white-space: normal;
+}
 
 /* ============================================================
    USER PROFILE PAGE

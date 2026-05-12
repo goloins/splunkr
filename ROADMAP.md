@@ -39,7 +39,8 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [x] Saved stories / history
 - [x] Admin panel foundation (`/admin` + `/admin/<action>`) with database-backed wordfilter management
 - [x] Admin moderation foundation (banned domains, banned users, IP bans, bot rules)
-- [ ] Admin/mod queue for flagged content
+- [x] Admin/mod queue for flagged content (pending/dismissed/acted workflow)
+- [x] Suspicious queue + admin-configurable suspicious phrase rules
 
 ## Open Questions
 

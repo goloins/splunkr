@@ -41,6 +41,7 @@ require_csrf();
 
 $action_block = get_action_block_reason('vote');
 if ($action_block !== null) {
+    enqueue_moderation_item('mod', 'vote_attempt', $id > 0 ? $id : null, 'blocked_vote', $action_block, 'Vote attempt blocked by policy.');
     if ($is_ajax) json_response(['ok' => false, 'error' => 'forbidden', 'message' => $action_block], 403);
     redirect_response(SITE_URL . '/item/' . $id);
 }
