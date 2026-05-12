@@ -113,6 +113,30 @@ CREATE TABLE IF NOT EXISTS moderation_queue (
     KEY idx_modqueue_user (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS mod_actions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    action_type ENUM('ban_user','unban_user','ban_ip','unban_ip','ban_domain','unban_domain') NOT NULL,
+    target_type ENUM('user','ip','domain') NOT NULL,
+    target_user_id INT UNSIGNED DEFAULT NULL,
+    target_username VARCHAR(30) DEFAULT NULL,
+    target_ip VARCHAR(45) DEFAULT NULL,
+    target_domain VARCHAR(253) DEFAULT NULL,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    source ENUM('admin_page','queue_quick_action','system') NOT NULL DEFAULT 'admin_page',
+    source_ref VARCHAR(100) DEFAULT NULL,
+    moderator_id INT UNSIGNED DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_mod_actions_target_user FOREIGN KEY (target_user_id)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_mod_actions_moderator FOREIGN KEY (moderator_id)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+    KEY idx_mod_actions_created (created_at),
+    KEY idx_mod_actions_type_created (action_type, created_at),
+    KEY idx_mod_actions_target_user (target_user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS submissions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,

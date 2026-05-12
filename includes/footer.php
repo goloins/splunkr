@@ -5,6 +5,7 @@
 <div id="footer-bar">
     <p>&copy; <?php echo date('Y'); ?> <?php echo SITE_NAME; ?> &mdash;
         <a href="<?php echo SITE_URL; ?>/about">about</a> &middot;
+        <a href="<?php echo SITE_URL; ?>/mod_actions">mod actions</a> &middot;
         <a href="<?php echo SITE_URL; ?>/rss/">rss</a>
     </p>
 </div>

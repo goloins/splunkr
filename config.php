@@ -417,6 +417,83 @@ function normalize_pattern(string $value): string {
     return mb_strtolower($value, 'UTF-8');
 }
 
+function normalize_ban_reason(string $reason): string {
+    $reason = trim($reason);
+    return $reason === '' ? 'No reason provided.' : $reason;
+}
+
+function log_mod_action(
+    string $action_type,
+    string $target_type,
+    ?int $target_user_id,
+    ?string $target_username,
+    ?string $target_ip,
+    ?string $target_domain,
+    string $reason,
+    ?int $moderator_id = null,
+    string $source = 'admin_page',
+    ?string $source_ref = null
+): bool {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'INSERT INTO mod_actions
+         (action_type, target_type, target_user_id, target_username, target_ip, target_domain, reason, source, source_ref, moderator_id, created_at)
+         VALUES (:action_type, :target_type, :target_user_id, :target_username, :target_ip, :target_domain, :reason, :source, :source_ref, :moderator_id, NOW())'
+    );
+    $stmt->bindValue(':action_type', $action_type, PDO::PARAM_STR);
+    $stmt->bindValue(':target_type', $target_type, PDO::PARAM_STR);
+    if ($target_user_id === null) {
+        $stmt->bindValue(':target_user_id', null, PDO::PARAM_NULL);
+    } else {
+        $stmt->bindValue(':target_user_id', $target_user_id, PDO::PARAM_INT);
+    }
+    $stmt->bindValue(':target_username', $target_username, $target_username === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':target_ip', $target_ip, $target_ip === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':target_domain', $target_domain, $target_domain === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':reason', mb_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
+    $stmt->bindValue(':source', $source, PDO::PARAM_STR);
+    $stmt->bindValue(':source_ref', $source_ref, $source_ref === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    if ($moderator_id === null) {
+        $stmt->bindValue(':moderator_id', null, PDO::PARAM_NULL);
+    } else {
+        $stmt->bindValue(':moderator_id', $moderator_id, PDO::PARAM_INT);
+    }
+    return $stmt->execute();
+}
+
+function mask_ip_public(string $ip): string {
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        $parts = explode('.', $ip);
+        if (count($parts) === 4) {
+            return $parts[0] . '.' . $parts[1] . '.' . $parts[2] . '.xxx';
+        }
+    }
+
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+        $parts = explode(':', $ip);
+        if (!empty($parts)) {
+            $parts[count($parts) - 1] = 'xxxx';
+            return implode(':', $parts);
+        }
+    }
+
+    return 'masked';
+}
+
+function fetch_public_mod_actions(int $limit = 200): array {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT ma.*, m.username AS moderator_username
+         FROM mod_actions ma
+         LEFT JOIN users m ON m.id = ma.moderator_id
+         ORDER BY ma.created_at DESC
+         LIMIT :limit'
+    );
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function is_user_banned(int $user_id): bool {
     global $pdo;
     $stmt = $pdo->prepare('SELECT 1 FROM banned_users WHERE user_id = :uid LIMIT 1');
@@ -461,17 +538,20 @@ function fetch_banned_users(): array {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function ban_user_by_username(string $username, string $reason = ''): array {
+function ban_user_by_username(string $username, string $reason = '', string $source = 'admin_page', ?string $source_ref = null): array {
     global $pdo;
     $user = find_user_by_username($username);
     if (!$user) {
         return ['ok' => false, 'error' => 'No such user exists.'];
     }
 
+    $normalized_reason = normalize_ban_reason($reason);
+
     $stmt = $pdo->prepare('INSERT INTO banned_users (user_id, reason, created_by, created_at) VALUES (:uid, :reason, :admin_id, NOW())');
     $stmt->bindValue(':uid', (int) $user['id'], PDO::PARAM_INT);
-    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
-    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    $stmt->bindValue(':reason', $normalized_reason, PDO::PARAM_STR);
+    $admin_id = (int) current_user()['id'];
+    $stmt->bindValue(':admin_id', $admin_id, PDO::PARAM_INT);
     try {
         $stmt->execute();
     } catch (PDOException $e) {
@@ -480,14 +560,24 @@ function ban_user_by_username(string $username, string $reason = ''): array {
         }
         throw $e;
     }
+    log_mod_action('ban_user', 'user', (int) $user['id'], (string) $user['username'], null, null, $normalized_reason, $admin_id, $source, $source_ref);
     return ['ok' => true];
 }
 
 function unban_user_by_id(int $user_id): bool {
     global $pdo;
+    $u = $pdo->prepare('SELECT username FROM users WHERE id = :uid LIMIT 1');
+    $u->bindValue(':uid', $user_id, PDO::PARAM_INT);
+    $u->execute();
+    $username = (string) ($u->fetchColumn() ?: '');
+
     $stmt = $pdo->prepare('DELETE FROM banned_users WHERE user_id = :uid');
     $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
-    return $stmt->execute();
+    $ok = $stmt->execute();
+    if ($ok && $stmt->rowCount() > 0 && function_exists('current_user') && current_user()) {
+        log_mod_action('unban_user', 'user', $user_id, $username === '' ? null : $username, null, null, 'User unbanned.', (int) current_user()['id'], 'admin_page');
+    }
+    return $ok;
 }
 
 function fetch_banned_ips(): array {
@@ -501,17 +591,20 @@ function fetch_banned_ips(): array {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function ban_ip_address(string $ip, string $reason = ''): array {
+function ban_ip_address(string $ip, string $reason = '', string $source = 'admin_page', ?string $source_ref = null): array {
     global $pdo;
     $ip = trim($ip);
     if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
         return ['ok' => false, 'error' => 'Enter a valid IPv4 or IPv6 address.'];
     }
 
+    $normalized_reason = normalize_ban_reason($reason);
+
     $stmt = $pdo->prepare('INSERT INTO banned_ips (ip_address, reason, created_by, created_at) VALUES (:ip, :reason, :admin_id, NOW())');
     $stmt->bindValue(':ip', $ip, PDO::PARAM_STR);
-    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
-    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    $stmt->bindValue(':reason', $normalized_reason, PDO::PARAM_STR);
+    $admin_id = (int) current_user()['id'];
+    $stmt->bindValue(':admin_id', $admin_id, PDO::PARAM_INT);
     try {
         $stmt->execute();
     } catch (PDOException $e) {
@@ -520,6 +613,7 @@ function ban_ip_address(string $ip, string $reason = ''): array {
         }
         throw $e;
     }
+    log_mod_action('ban_ip', 'ip', null, null, $ip, null, $normalized_reason, $admin_id, $source, $source_ref);
     return ['ok' => true];
 }
 
@@ -527,7 +621,11 @@ function unban_ip_address(string $ip): bool {
     global $pdo;
     $stmt = $pdo->prepare('DELETE FROM banned_ips WHERE ip_address = :ip');
     $stmt->bindValue(':ip', $ip, PDO::PARAM_STR);
-    return $stmt->execute();
+    $ok = $stmt->execute();
+    if ($ok && $stmt->rowCount() > 0 && function_exists('current_user') && current_user()) {
+        log_mod_action('unban_ip', 'ip', null, null, $ip, null, 'IP unbanned.', (int) current_user()['id'], 'admin_page');
+    }
+    return $ok;
 }
 
 function fetch_banned_domains(): array {
@@ -541,17 +639,20 @@ function fetch_banned_domains(): array {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function ban_domain(string $domain, string $reason = ''): array {
+function ban_domain(string $domain, string $reason = '', string $source = 'admin_page', ?string $source_ref = null): array {
     global $pdo;
     $domain = normalize_domain_from_input($domain);
     if ($domain === '') {
         return ['ok' => false, 'error' => 'Enter a valid domain.'];
     }
 
+    $normalized_reason = normalize_ban_reason($reason);
+
     $stmt = $pdo->prepare('INSERT INTO banned_domains (domain, reason, created_by, created_at) VALUES (:domain, :reason, :admin_id, NOW())');
     $stmt->bindValue(':domain', $domain, PDO::PARAM_STR);
-    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
-    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    $stmt->bindValue(':reason', $normalized_reason, PDO::PARAM_STR);
+    $admin_id = (int) current_user()['id'];
+    $stmt->bindValue(':admin_id', $admin_id, PDO::PARAM_INT);
     try {
         $stmt->execute();
     } catch (PDOException $e) {
@@ -560,14 +661,20 @@ function ban_domain(string $domain, string $reason = ''): array {
         }
         throw $e;
     }
+    log_mod_action('ban_domain', 'domain', null, null, null, $domain, $normalized_reason, $admin_id, $source, $source_ref);
     return ['ok' => true];
 }
 
 function unban_domain(string $domain): bool {
     global $pdo;
+    $domain = normalize_domain_from_input($domain);
     $stmt = $pdo->prepare('DELETE FROM banned_domains WHERE domain = :domain');
-    $stmt->bindValue(':domain', normalize_domain_from_input($domain), PDO::PARAM_STR);
-    return $stmt->execute();
+    $stmt->bindValue(':domain', $domain, PDO::PARAM_STR);
+    $ok = $stmt->execute();
+    if ($ok && $stmt->rowCount() > 0 && function_exists('current_user') && current_user()) {
+        log_mod_action('unban_domain', 'domain', null, null, null, $domain, 'Domain unbanned.', (int) current_user()['id'], 'admin_page');
+    }
+    return $ok;
 }
 
 function fetch_bot_rules(): array {
@@ -905,10 +1012,15 @@ function apply_moderation_quick_action(int $queue_id, string $action, int $admin
             return ['ok' => false, 'error' => 'No user available on this queue item.'];
         }
         global $pdo;
+        $u = $pdo->prepare('SELECT username FROM users WHERE id = :uid LIMIT 1');
+        $u->bindValue(':uid', $user_id, PDO::PARAM_INT);
+        $u->execute();
+        $target_username = (string) ($u->fetchColumn() ?: '');
+
         $stmt = $pdo->prepare('INSERT INTO banned_users (user_id, reason, created_by, created_at) VALUES (:uid, :reason, :admin, NOW())');
         try {
             $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
-            $stmt->bindValue(':reason', mb_substr($reason, 0, 255), PDO::PARAM_STR);
+            $stmt->bindValue(':reason', mb_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
             $stmt->bindValue(':admin', $admin_user_id, PDO::PARAM_INT);
             $stmt->execute();
         } catch (PDOException $e) {
@@ -916,12 +1028,13 @@ function apply_moderation_quick_action(int $queue_id, string $action, int $admin
                 throw $e;
             }
         }
+        log_mod_action('ban_user', 'user', $user_id, $target_username === '' ? null : $target_username, null, null, $reason, $admin_user_id, 'queue_quick_action', 'queue:' . $queue_id);
     } elseif ($action === 'ban_ip') {
         $ip = (string) ($item['ip_address'] ?? '');
         if ($ip === '') {
             return ['ok' => false, 'error' => 'No IP available on this queue item.'];
         }
-        $res = ban_ip_address($ip, $reason);
+        $res = ban_ip_address($ip, $reason, 'queue_quick_action', 'queue:' . $queue_id);
         if (!$res['ok'] && $res['error'] !== 'That IP is already banned.') {
             return $res;
         }
@@ -930,7 +1043,7 @@ function apply_moderation_quick_action(int $queue_id, string $action, int $admin
         if ($domain === '') {
             return ['ok' => false, 'error' => 'No domain found on this queue item.'];
         }
-        $res = ban_domain($domain, $reason);
+        $res = ban_domain($domain, $reason, 'queue_quick_action', 'queue:' . $queue_id);
         if (!$res['ok'] && $res['error'] !== 'That domain is already banned.') {
             return $res;
         }

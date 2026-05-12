@@ -15,6 +15,8 @@ Admins review queue items and move them through:
 - `dismissed`
 - `acted`
 
+Public moderation transparency is exposed at `/mod_actions`, which shows the moderation audit trail with sensitive IP data masked.
+
 ## Admin Routes
 
 - `/admin` dashboard
@@ -25,6 +27,7 @@ Admins review queue items and move them through:
 - `/admin/users` manage banned users
 - `/admin/ips` manage IP bans
 - `/admin/bots` manage bot allow/block rules
+- `/mod_actions` public moderation audit trail and transparency page
 
 Routing is handled by `.htaccess` with:
 
@@ -40,6 +43,7 @@ Routing is handled by `.htaccess` with:
 - `banned_ips`: IP bans
 - `banned_domains`: submission domain bans
 - `bot_rules`: user-agent pattern allow/block rules
+- `mod_actions`: moderation audit trail for bans, unbans, and queue quick actions
 
 `moderation_queue` includes:
 
@@ -90,6 +94,8 @@ From queue UIs, admins can:
 
 Quick actions route through `apply_moderation_quick_action()` and then mark the queue item as `acted`.
 
+All ban and unban operations are also recorded in `mod_actions` so the public page can reflect a readable history of moderator activity.
+
 ## Bot Detection Model
 
 Bot classification combines:
@@ -105,9 +111,9 @@ Blocked bot write attempts are sent to the `mod` queue.
 1. Existing installations must run schema migration SQL for new moderation tables.
 2. Queue entries may contain user-submitted text excerpts; treat exports/logs accordingly.
 3. Queue status changes are moderator-facing workflow controls and should be considered operational records.
+4. Public audit entries on `/mod_actions` intentionally mask IP addresses while preserving the action, reason, moderator, and target user/domain where applicable.
 
 ## Known Gaps
 
 - Login attempt throttling is not yet implemented.
-- Moderator audit trails (who performed each quick action with full action history) can be expanded.
 - Automated escalation rules (for repeated suspicious hits) are not yet implemented.

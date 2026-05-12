@@ -28,6 +28,11 @@ include 'includes/header.php';
         tools that help keep spam and abuse under control.
     </p>
 
+    <p>
+        We value transparency in moderation decisions. You can review public moderation actions on the
+        <a href="<?php echo SITE_URL; ?>/mod_actions">mod actions</a> page.
+    </p>
+
     <p class="form-note">
         want the raw feed? grab the <a href="<?php echo SITE_URL; ?>/rss/">site rss</a>.
     </p>

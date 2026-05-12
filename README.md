@@ -59,6 +59,7 @@ Still open:
 - `/rss/user/{username}` -> `rss/user.php?username={username}`
 - `/admin` -> `admin/index.php`
 - `/admin/{action}` -> `admin/{action}.php`
+- `/mod_actions` -> `mod_actions.php`
 - `/register` -> `register.php`
 - `/login` -> `login.php`
 - `/logout` -> `logout.php`
@@ -72,6 +73,7 @@ Still open:
 - Hard word filter (`wordfilter_rules`)
 - Suspicious phrase rules (`suspicious_rules`)
 - Moderation queue (`moderation_queue`) with `pending/dismissed/acted` states
+- Public moderation audit trail (`mod_actions`) with masked IPs
 
 See `MODERATION-TOOLS.md` for the full moderation architecture and admin workflows.
 
