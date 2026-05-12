@@ -46,7 +46,7 @@ $page_title = isset($page_title) ? $page_title . ' — ' . SITE_NAME : SITE_NAME
                 <input type="submit" id="search-submit" value="go"/>
             </form>
         </li>
-        <li><a href="<?php echo SITE_URL; ?>/faq" class="topnav-link">about</a></li>
+        <li><a href="<?php echo SITE_URL; ?>/about" class="topnav-link">about</a></li>
         <?php if (is_logged_in()): ?>
             <li><a href="<?php echo SITE_URL; ?>/submit" class="topnav-link topnav-submit">+ vibe a link</a></li>
             <li><a href="<?php echo SITE_URL; ?>/users/<?php echo rawurlencode(current_user()['username']); ?>" class="topnav-link"><?php echo htmlspecialchars(current_user()['username']); ?></a></li>
