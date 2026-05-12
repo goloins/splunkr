@@ -5,6 +5,14 @@
 */
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_name('splunkr_session');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -19,7 +27,7 @@ function is_logged_in() {
 function find_user_by_username($username) {
     global $pdo;
 
-    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at FROM users WHERE username = :username LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at, is_admin FROM users WHERE username = :username LIMIT 1');
     $stmt->bindValue(':username', $username, PDO::PARAM_STR);
     $stmt->execute();
 
@@ -29,7 +37,7 @@ function find_user_by_username($username) {
 function find_user_by_email($email) {
     global $pdo;
 
-    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at FROM users WHERE email = :email LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at, is_admin FROM users WHERE email = :email LIMIT 1');
     $stmt->bindValue(':email', $email, PDO::PARAM_STR);
     $stmt->execute();
 
@@ -55,10 +63,12 @@ function register_user($username, $email, $password) {
     }
 
     $userId = (int) $pdo->lastInsertId();
+    session_regenerate_id(true);
     $_SESSION['user'] = [
         'id' => $userId,
         'username' => $username,
-        'email' => $email
+        'email' => $email,
+        'is_admin' => 0,
     ];
 
     return ['ok' => true];
@@ -73,10 +83,12 @@ function login_user($usernameOrEmail, $password) {
         return ['ok' => false, 'error' => 'Invalid username/email or password.'];
     }
 
+    session_regenerate_id(true);
     $_SESSION['user'] = [
         'id' => (int) $candidate['id'],
         'username' => $candidate['username'],
-        'email' => $candidate['email']
+        'email' => $candidate['email'],
+        'is_admin' => (int) ($candidate['is_admin'] ?? 0),
     ];
 
     return ['ok' => true];
@@ -89,6 +101,33 @@ function logout_user() {
         setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
     }
     session_destroy();
+}
+
+function is_admin() {
+    $user = current_user();
+    if (!$user) {
+        return false;
+    }
+
+    if (array_key_exists('is_admin', $user)) {
+        return (bool) $user['is_admin'];
+    }
+
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT is_admin FROM users WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', (int) $user['id'], PDO::PARAM_INT);
+    $stmt->execute();
+    $flag = $stmt->fetchColumn();
+
+    $_SESSION['user']['is_admin'] = (int) $flag;
+    return (bool) $flag;
+}
+
+function require_admin() {
+    if (!is_admin()) {
+        http_response_code(403);
+        die('Forbidden.');
+    }
 }
 
 // CSRF helpers

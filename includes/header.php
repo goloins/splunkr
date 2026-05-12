@@ -50,6 +50,9 @@ $page_title = isset($page_title) ? $page_title . ' — ' . SITE_NAME : SITE_NAME
         <?php if (is_logged_in()): ?>
             <li><a href="<?php echo SITE_URL; ?>/submit" class="topnav-link topnav-submit">+ vibe a link</a></li>
             <li><a href="<?php echo SITE_URL; ?>/users/<?php echo rawurlencode(current_user()['username']); ?>" class="topnav-link"><?php echo htmlspecialchars(current_user()['username']); ?></a></li>
+            <?php if (function_exists('is_admin') && is_admin()): ?>
+            <li><a href="<?php echo SITE_URL; ?>/admin" class="topnav-link">admin</a></li>
+            <?php endif; ?>
             <li><a href="<?php echo SITE_URL; ?>/logout" class="topnav-link">logout</a></li>
         <?php else: ?>
             <li><a href="<?php echo SITE_URL; ?>/register" class="topnav-link">register</a></li>

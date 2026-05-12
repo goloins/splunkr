@@ -27,7 +27,6 @@ define('DEFAULT_THUMBNAIL', SITE_URL . '/img/default_thumbnail.png');
 // spam heuristics
 define('SUBMIT_RATE_LIMIT', 5);      // max submissions per user per hour
 define('DOMAIN_RATE_LIMIT', 3);      // max submissions from same domain per 24 hours (site-wide)
-define('WORDFILTER_FILE', __DIR__ . '/wordfilter.txt');
 
 // default categories
 $categories = [
@@ -310,18 +309,71 @@ function check_domain_cooldown(string $url): bool {
 // WORD FILTER
 // ============================================================
 
-// Loads and caches the blocked-phrase list from wordfilter.txt.
+// Loads and caches the blocked-phrase list from the database.
 function load_wordfilter(): array {
     static $phrases = null;
     if ($phrases !== null) return $phrases;
+
+    global $pdo;
     $phrases = [];
-    if (!is_readable(WORDFILTER_FILE)) return $phrases;
-    foreach (file(WORDFILTER_FILE, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-        $line = trim($line);
-        if ($line === '' || $line[0] === '#') continue;
-        $phrases[] = mb_strtolower($line, 'UTF-8');
+    $stmt = $pdo->query('SELECT phrase FROM wordfilter_rules WHERE enabled = 1 ORDER BY phrase ASC');
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $phrase) {
+        $phrase = trim((string) $phrase);
+        if ($phrase === '') {
+            continue;
+        }
+        $phrases[] = mb_strtolower($phrase, 'UTF-8');
     }
     return $phrases;
+}
+
+function normalize_wordfilter_phrase(string $phrase): string {
+    $phrase = trim($phrase);
+    $phrase = preg_replace('/\s+/u', ' ', $phrase);
+    return mb_strtolower($phrase, 'UTF-8');
+}
+
+function fetch_wordfilter_rules(): array {
+    global $pdo;
+    $stmt = $pdo->query('SELECT id, phrase, enabled, created_at, updated_at FROM wordfilter_rules ORDER BY phrase ASC');
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function add_wordfilter_rule(string $phrase, int $enabled = 1): array {
+    global $pdo;
+    $phrase = normalize_wordfilter_phrase($phrase);
+    if ($phrase === '') {
+        return ['ok' => false, 'error' => 'Enter a word or phrase to block.'];
+    }
+
+    try {
+        $stmt = $pdo->prepare('INSERT INTO wordfilter_rules (phrase, enabled, created_at, updated_at) VALUES (:phrase, :enabled, NOW(), NOW())');
+        $stmt->bindValue(':phrase', $phrase, PDO::PARAM_STR);
+        $stmt->bindValue(':enabled', $enabled ? 1 : 0, PDO::PARAM_INT);
+        $stmt->execute();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return ['ok' => false, 'error' => 'That phrase is already in the filter.'];
+        }
+        throw $e;
+    }
+
+    return ['ok' => true];
+}
+
+function toggle_wordfilter_rule(int $id, int $enabled): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE wordfilter_rules SET enabled = :enabled, updated_at = NOW() WHERE id = :id');
+    $stmt->bindValue(':enabled', $enabled ? 1 : 0, PDO::PARAM_INT);
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+function delete_wordfilter_rule(int $id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM wordfilter_rules WHERE id = :id');
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
 }
 
 // Returns true if $text contains any blocked phrase (case-insensitive).
