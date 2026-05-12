@@ -56,6 +56,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // spam heuristics — only evaluated when no other errors exist
+    if (empty($errors) && check_submit_rate_limit(current_user()['id'])) {
+        $errors[] = 'You\'re submitting too quickly. Please wait before submitting another link.';
+    }
+
+    if (empty($errors) && check_domain_cooldown($form['url'])) {
+        $errors[] = 'Too many links from this domain have been submitted recently. Try again later.';
+    }
+
+    if (empty($errors) && (check_wordfilter($form['title']) || check_wordfilter($form['description']))) {
+        $errors[] = 'Your submission contains prohibited content.';
+    }
+
     if (empty($errors)) {
         $stmt = $pdo->prepare(
             'INSERT INTO submissions (title, description, url, category, votes, created_at, submitted_by)

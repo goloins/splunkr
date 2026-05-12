@@ -24,6 +24,11 @@ define('ALLOWED_IMAGE_TYPES', ['image/jpeg', 'image/png', 'image/gif', 'image/we
 define('MAX_IMAGE_SIZE', 10 * 1024 * 1024); // 10 MB
 define('DEFAULT_THUMBNAIL', SITE_URL . '/img/default_thumbnail.png');
 
+// spam heuristics
+define('SUBMIT_RATE_LIMIT', 5);      // max submissions per user per hour
+define('DOMAIN_RATE_LIMIT', 3);      // max submissions from same domain per 24 hours (site-wide)
+define('WORDFILTER_FILE', __DIR__ . '/wordfilter.txt');
+
 // default categories
 $categories = [
     'technology' => 'Technology',
@@ -126,10 +131,72 @@ function add_comment($submission_id, $user_id, $content) {
     return $stmt->execute();
 }
 
-//comments support markdown so:
+//comments support markdown
 function render_comment($content) {
-    //need to handle markdown rendering here, but for now just return the content, todo.
-    return nl2br(htmlspecialchars($content));
+    // 1. Escape all HTML — no raw HTML passthrough ever.
+    $s = htmlspecialchars($content, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+    // 2. Extract inline code spans before any other pass so their content is
+    //    not re-processed.  Stored in $codes[], replaced by NUL-delimited keys.
+    $codes = [];
+    $s = preg_replace_callback('/`([^`\n]+)`/', function ($m) use (&$codes) {
+        $key = "\x00code" . count($codes) . "\x00";
+        $codes[$key] = '<code>' . $m[1] . '</code>';
+        return $key;
+    }, $s);
+
+    // 3. Bold (**text** or __text__), then italic (*text* or _text_).
+    $s = preg_replace('/\*\*(.+?)\*\*/su',        '<strong>$1</strong>', $s);
+    $s = preg_replace('/__(.+?)__/su',             '<strong>$1</strong>', $s);
+    $s = preg_replace('/\*([^\s*][^*\n]*)\*/su',   '<em>$1</em>', $s);
+    $s = preg_replace('/_([^\s_][^_\n]*)_/su',     '<em>$1</em>', $s);
+
+    // 4. Inline links: [text](url) — http/https only.
+    //    After htmlspecialchars, '&' in URLs becomes '&amp;', so decode before
+    //    validating then re-encode for the href attribute.
+    $s = preg_replace_callback(
+        '/\[([^\]]{1,200})\]\((https?:\/\/[^\)]{1,500})\)/u',
+        function ($m) {
+            $raw = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $url = filter_var($raw, FILTER_VALIDATE_URL);
+            if (!$url) return $m[0];
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+            if (!in_array($scheme, ['http', 'https'], true)) return $m[0];
+            return '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8')
+                . '" rel="nofollow noopener">' . $m[1] . '</a>';
+        },
+        $s
+    );
+
+    // 5. Restore inline code spans.
+    foreach ($codes as $k => $v) {
+        $s = str_replace($k, $v, $s);
+    }
+
+    // 6. Block-level: process line by line.
+    //    After htmlspecialchars, '>' at line start becomes '&gt;'.
+    $lines  = explode("\n", $s);
+    $out    = [];
+    $in_ul  = false;
+    foreach ($lines as $line) {
+        if (preg_match('/^&gt;\s?(.*)/u', $line, $bq)) {
+            if ($in_ul) { $out[] = '</ul>'; $in_ul = false; }
+            $out[] = '<blockquote>' . $bq[1] . '</blockquote>';
+        } elseif (preg_match('/^[-*]\s+(.+)/u', $line, $li)) {
+            if (!$in_ul) { $out[] = '<ul>'; $in_ul = true; }
+            $out[] = '<li>' . $li[1] . '</li>';
+        } else {
+            if ($in_ul) { $out[] = '</ul>'; $in_ul = false; }
+            $out[] = $line;
+        }
+    }
+    if ($in_ul) $out[] = '</ul>';
+
+    // 7. Reassemble: blank lines → paragraph breaks, remaining \n → <br>.
+    $s = implode("\n", $out);
+    $s = preg_replace('/\n{2,}/', '</p><p>', $s);
+    $s = str_replace("\n", '<br>', $s);
+    return '<p>' . $s . '</p>';
 }
 
 //category stuff
@@ -201,4 +268,67 @@ function fetch_user_stats($user_id) {
     $stmt->bindValue(':uid', (int) $user_id, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+// ============================================================
+// SPAM HEURISTICS
+// ============================================================
+
+// Returns true if user has hit the per-hour submission cap.
+function check_submit_rate_limit(int $user_id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM submissions
+         WHERE submitted_by = :uid
+         AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)'
+    );
+    $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return (int) $stmt->fetchColumn() >= SUBMIT_RATE_LIMIT;
+}
+
+// Returns true if too many recent submissions share this URL's domain (site-wide, 24 h).
+function check_domain_cooldown(string $url): bool {
+    global $pdo;
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    if ($host === '') return false;
+    $norm = preg_replace('/^www\./i', '', $host); // treat www.example.com == example.com
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM submissions
+         WHERE (url LIKE :p1 OR url LIKE :p2 OR url LIKE :p3 OR url LIKE :p4)
+         AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)'
+    );
+    $stmt->bindValue(':p1', 'http://'  . $norm    . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p2', 'https://' . $norm    . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p3', 'http://www.'  . $norm . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p4', 'https://www.' . $norm . '/%', PDO::PARAM_STR);
+    $stmt->execute();
+    return (int) $stmt->fetchColumn() >= DOMAIN_RATE_LIMIT;
+}
+
+// ============================================================
+// WORD FILTER
+// ============================================================
+
+// Loads and caches the blocked-phrase list from wordfilter.txt.
+function load_wordfilter(): array {
+    static $phrases = null;
+    if ($phrases !== null) return $phrases;
+    $phrases = [];
+    if (!is_readable(WORDFILTER_FILE)) return $phrases;
+    foreach (file(WORDFILTER_FILE, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#') continue;
+        $phrases[] = mb_strtolower($line, 'UTF-8');
+    }
+    return $phrases;
+}
+
+// Returns true if $text contains any blocked phrase (case-insensitive).
+function check_wordfilter(string $text): bool {
+    $lower = mb_strtolower($text, 'UTF-8');
+    foreach (load_wordfilter() as $phrase) {
+        if (mb_strpos($lower, $phrase, 0, 'UTF-8') !== false) return true;
+    }
+    return false;
 }

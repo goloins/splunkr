@@ -44,6 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
         $comment_errors[] = 'Comment cannot be empty.';
     } elseif (mb_strlen($content) > 3000) {
         $comment_errors[] = 'Comment is too long (max 3000 characters).';
+    } elseif (check_wordfilter($content)) {
+        $comment_errors[] = 'Your comment contains prohibited content.';
     } else {
         add_comment($id, current_user()['id'], $content);
         header('Location: ' . SITE_URL . '/item/' . $id . '#comments');

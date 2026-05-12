@@ -23,13 +23,14 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 
 ### M2 - anti-abuse + trust
 - [x] CSRF tokens for all write actions
-- [ ] Basic spam heuristics + URL/domain cooldowns
+- [x] Basic spam heuristics: per-user rate limit, domain cooldown, word filter (`wordfilter.txt`)
 - [ ] Login attempt throttling
 - [ ] Optional email verification
 
 ### M3 - 2006 social news experience pass
 - [x] Classic layout polish in `css/`
 - [x] Old-school interaction scripts in `js/`
+- [x] Markdown rendering in comments (`render_comment()` — bold, italic, code, links, blockquotes, lists)
 - [ ] Category side rail and date/range filters
 - [x] RSS feed pages in `rss/` (site feed, per-category, per-user)
 
