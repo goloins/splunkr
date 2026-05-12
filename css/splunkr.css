@@ -1,8 +1,7 @@
 /*
-    splunkr.css
-    Main stylesheet for splunkr.
-    Aesthetic: circa-2006 social news aggregator, adapted from the original Digg compact stylesheet.
-    All class names, variables, and comments are splunkr-specific — no third-party branding.
+    splunkr.css — Main stylesheet for splunkr.
+    Aesthetic: circa-2006 social news aggregator.
+    All class names and comments are splunkr-specific.
 */
 
 /* ============================================================
@@ -11,169 +10,154 @@
 * { margin: 0; padding: 0; }
 body {
     font-family: Verdana, Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    background: #d8d8d8;
+    font-size: 11px;
+    background: #c5c5c5;
     color: #333333;
 }
-a            { color: #004ea0; text-decoration: none; }
-a:hover      { text-decoration: underline; }
-a:visited    { color: #6a3d9a; }
-img          { border: 0; }
-ul, ol       { list-style: none; }
-h2           { font-size: 125%; font-weight: bold; }
-h3           { font-size: 115%; font-weight: bold; }
-p            { line-height: 1.5em; }
-strong       { font-weight: bold; }
+a         { color: #004ea0; text-decoration: none; }
+a:hover   { text-decoration: underline; }
+a:visited { color: #55368b; }
+img       { border: 0; }
+ul, ol    { list-style: none; }
+p         { line-height: 1.5em; }
+strong    { font-weight: bold; }
 
 /* ============================================================
    LAYOUT
    ============================================================ */
 #container {
-    width: 980px;
+    width: 780px;
     margin: 0 auto;
-    background: #e0e0e0;
+    background: #e8e8e8;
+    border-left: 1px solid #aaaaaa;
+    border-right: 1px solid #aaaaaa;
 }
 
 #content-area {
     display: flex;
     align-items: flex-start;
-    background: #e0e0e0;
-    padding: 0;
 }
 
 #sidebar {
-    width: 168px;
+    width: 160px;
     flex-shrink: 0;
-    background: #e0e0e0;
-    padding: 10px 0 20px 0;
-    border-right: 1px solid #c0c0c0;
+    background: #e8e8e8;
+    padding: 6px 0 20px 0;
+    border-right: 1px solid #cccccc;
     min-height: 600px;
 }
 
 #main-col {
     flex: 1;
     background: #ffffff;
-    padding: 12px 14px 20px 14px;
+    padding: 10px 12px 20px 12px;
     min-height: 600px;
+    overflow: hidden;
 }
 
 /* ============================================================
    HEADER / TOPBAR
    ============================================================ */
 #header {
-    background: #1a2e4a;
+    background: #16243a;
     color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
-    height: 46px;
-    border-bottom: 3px solid #e06000;
+    padding: 0 10px;
+    height: 42px;
+    border-bottom: 2px solid #e06000;
 }
 
 #logo h1 {
     display: inline;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: bold;
     letter-spacing: -1px;
+    line-height: 1;
 }
-#logo h1 a {
-    color: #ffffff;
-    text-decoration: none;
-}
+#logo h1 a { color: #ffffff; text-decoration: none; }
 #logo h1 a:hover { color: #ffa040; text-decoration: none; }
 #tagline {
-    font-size: 10px;
-    color: #8aa8c8;
-    margin-left: 6px;
+    font-size: 9px;
+    color: #7898b8;
+    margin-left: 5px;
     font-style: italic;
 }
 
 #topnav {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 1px;
     list-style: none;
 }
 #topnav li { display: inline; }
 #topnav .topnav-link {
-    color: #c8daf0;
-    font-size: 11px;
-    padding: 3px 7px;
+    color: #b0c8e0;
+    font-size: 10px;
+    padding: 3px 5px;
     text-decoration: none;
 }
-#topnav .topnav-link:hover {
-    color: #ffffff;
-    text-decoration: underline;
-}
+#topnav .topnav-link:hover { color: #ffffff; text-decoration: underline; }
 #topnav .topnav-submit {
     background: #e06000;
     color: #ffffff;
-    border-radius: 2px;
     font-weight: bold;
-    padding: 4px 9px;
+    padding: 3px 8px;
+    font-size: 10px;
 }
-#topnav .topnav-submit:hover {
-    background: #ff7800;
-    text-decoration: none;
-}
+#topnav .topnav-submit:hover { background: #ff7800; text-decoration: none; }
 
 /* top-search inline form */
-#top-search {
-    display: inline;
-}
-#top-search .inside {
-    /* label hidden in viewport but visible to screen readers */
-    position: absolute;
-    left: -9999px;
-}
+#top-search { display: inline; }
+#top-search .inside { position: absolute; left: -9999px; }
 #top-keywords {
-    width: 130px;
-    padding: 2px 4px;
-    border: 1px solid #3a5070;
-    background: #2a4060;
-    color: #e8e8e8;
-    font-size: 11px;
-}
-#top-keywords:focus {
-    background: #1a2e4a;
-    outline: 1px solid #80a8d0;
-}
-#search-submit {
+    width: 110px;
+    padding: 2px 3px;
+    border: 1px solid #2a3e5c;
+    background: #1c2e48;
+    color: #e0e0e0;
     font-size: 10px;
-    padding: 2px 6px;
-    background: #2a4060;
-    color: #c8d8e8;
-    border: 1px solid #3a5070;
+    font-family: Verdana, Arial, sans-serif;
+}
+#top-keywords:focus { background: #16243a; outline: 1px solid #6888a8; }
+#search-submit {
+    font-size: 9px;
+    padding: 2px 5px;
+    background: #1c2e48;
+    color: #a8c0d8;
+    border: 1px solid #2a3e5c;
     cursor: pointer;
+    font-family: Verdana, Arial, sans-serif;
 }
 
 /* ============================================================
    CATEGORY STRIP
    ============================================================ */
 #cat-strip {
-    background: #253d5e;
-    border-bottom: 2px solid #0f1e30;
-    overflow: hidden;
+    background: #1e3354;
+    border-bottom: 2px solid #0e1c2e;
 }
 #cat-strip-nav {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow: hidden;
     list-style: none;
-    padding: 0 6px;
+    padding: 0 4px;
 }
 #cat-strip-nav li a {
     display: block;
-    padding: 5px 10px;
-    color: #9ab8d8;
-    font-size: 11px;
+    padding: 5px 8px;
+    color: #88a8c8;
+    font-size: 10px;
     text-transform: lowercase;
     text-decoration: none;
+    white-space: nowrap;
 }
 #cat-strip-nav li a:hover,
 #cat-strip-nav li.cat-active a {
     color: #ffffff;
-    background: #1a2e4a;
+    background: #16243a;
 }
 #cat-strip-nav li.cat-active a {
     font-weight: bold;
@@ -185,28 +169,28 @@ strong       { font-weight: bold; }
    ============================================================ */
 .main-menu {
     margin: 0;
-    padding: 8px 0 4px 0;
+    padding: 4px 0 4px 0;
 }
 .main-menu li {
-    font-size: 12px;
+    font-size: 11px;
     border-bottom: 1px solid #cccccc;
 }
 .main-menu li a {
     display: block;
-    padding: 6px 10px;
+    padding: 5px 8px;
     color: #333333;
     text-decoration: none;
-    font-size: 12px;
+    font-size: 11px;
 }
-.main-menu li a:hover { background: #d0d0d0; }
+.main-menu li a:hover { background: #d4d4d4; text-decoration: none; }
 
 #main-vibe a {
-    font-size: 13px !important;
+    font-size: 11px !important;
     font-weight: bold;
     background: #e06000;
     color: #ffffff !important;
     text-align: center;
-    padding: 8px 10px !important;
+    padding: 6px 8px !important;
 }
 #main-vibe a:hover {
     background: #ff7800 !important;
@@ -214,48 +198,50 @@ strong       { font-weight: bold; }
 }
 
 .sidebar-section {
-    padding: 8px 10px;
-    font-size: 11px;
+    padding: 6px 8px;
+    font-size: 10px;
     color: #555;
 }
 .sidebar-section h4 {
-    font-size: 11px;
+    font-size: 10px;
     text-transform: uppercase;
     color: #888888;
     letter-spacing: 0.05em;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
     border-bottom: 1px solid #cccccc;
-    padding-bottom: 3px;
+    padding-bottom: 2px;
 }
-.category-list li {
-    font-size: 11px;
-}
+.category-list li { font-size: 10px; }
 .category-list li a {
     display: block;
-    padding: 2px 4px;
+    padding: 2px 3px;
     color: #004ea0;
+    font-size: 10px;
 }
 .category-list li a:hover { text-decoration: underline; }
 
-.rss { color: #e06000; font-size: 11px; }
+.rss { color: #e06000; font-size: 10px; }
 .rss:hover { text-decoration: underline; }
 
 /* ============================================================
    STORY CARDS  (.news-summary)
    ============================================================ */
 .news-summary {
-    position: relative;
-    padding: 10px 0 22px 0;
-    border-bottom: 1px solid #e0e0e0;
+    padding: 8px 0 12px 0;
+    border-bottom: 1px solid #e8e8e8;
+}
+/* clearfix: contains the floated vibe badge */
+.news-summary::after {
+    content: '';
+    display: table;
+    clear: both;
 }
 .news-summary:last-child { border-bottom: none; }
 
-/* vibe badge — floated left */
+/* vibe badge — floated left, centered text */
 .news-vibe {
-    position: absolute;
-    left: 0;
-    top: 8px;
-    width: 56px;
+    float: left;
+    width: 62px;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -266,22 +252,21 @@ strong       { font-weight: bold; }
 .vibe-count {
     display: block;
     background: #f0f0f0;
-    border: 2px solid #cccccc;
-    padding: 4px 2px 2px 2px;
-    font-size: 11px;
+    border: 1px solid #cccccc;
+    padding: 3px 2px 2px 2px;
+    font-size: 9px;
     color: #555555;
     line-height: 1.1;
-    min-height: 34px;
 }
 .vibe-count strong {
     display: block;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: bold;
     letter-spacing: -1px;
     color: #222222;
     line-height: 1;
 }
-/* shade-1 .. shade-5: matches the original 5-tier system */
+/* shade-1 .. shade-5: matches the 5-tier warmth system */
 .shade-1 { background: #f8f2c6; border-color: #d8c870; }
 .shade-2 { background: #f6e890; border-color: #c8a840; }
 .shade-3 { background: #f5dd60; border-color: #b89020; }
@@ -298,10 +283,10 @@ strong       { font-weight: bold; }
     display: block;
     background: #e06000;
     color: #ffffff;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: bold;
     text-align: center;
-    padding: 3px 0 5px 0;
+    padding: 3px 0 4px 0;
     text-decoration: none;
     text-transform: lowercase;
     border: 1px solid #b34d00;
@@ -315,20 +300,22 @@ strong       { font-weight: bold; }
     color: #dddddd;
 }
 
-/* story body — leaves room for the badge */
+/*
+   Story body — overflow:hidden creates a BFC so it sits beside
+   the floated badge without wrapping under it.
+*/
 .news-body {
-    padding-left: 68px;
-    font-size: 85%;
+    overflow: hidden;
 }
 .news-body h3 {
-    font-size: 115%;
+    font-size: 13px;
     font-weight: bold;
     margin-bottom: 2px;
     line-height: 1.3;
 }
 .news-body h3 a { color: #004ea0; }
 .news-body h3 a:hover { text-decoration: underline; }
-.news-body h3 a:visited { color: #6a3d9a; }
+.news-body h3 a:visited { color: #55368b; }
 .news-body p {
     margin: 2px 0 0 0;
     color: #444444;
@@ -336,34 +323,33 @@ strong       { font-weight: bold; }
 }
 
 .news-submitted {
-    font-size: 85%;
+    font-size: 10px;
     color: #888888;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
 }
 .news-submitted a { color: #666666; }
 .news-submitted a:hover { text-decoration: underline; }
-.news-submitted img { vertical-align: middle; margin-right: 3px; }
 
 .news-details {
-    margin-top: 5px;
-    padding-right: 0;
-    font-size: 85%;
+    margin-top: 4px;
+    font-size: 10px;
     color: #888888;
 }
 .news-details .tool {
     display: inline;
-    margin-right: 10px;
+    margin-right: 8px;
     color: #555555;
+    font-size: 10px;
     padding: 0;
 }
 .news-details .tool:hover { text-decoration: underline; }
 .news-details .comments { font-weight: bold; color: #004ea0; }
-/* make save/unsave submit buttons look like the other .tool items */
+/* save/unsave submit buttons inherit tool link appearance */
 .news-details button.tool {
     background: none;
     border: none;
     font: inherit;
-    font-size: inherit;
+    font-size: 10px;
     cursor: pointer;
     padding: 0;
     color: #555555;
@@ -373,80 +359,80 @@ strong       { font-weight: bold; }
 /* ============================================================
    SECTION HEADINGS / SUB-NAV
    ============================================================ */
-#main-col h2 {
-    font-size: 115%;
+#main-col > h2 {
+    font-size: 13px;
     font-weight: bold;
     color: #1a2e4a;
     border-bottom: 2px solid #e06000;
-    padding-bottom: 4px;
-    margin-bottom: 10px;
+    padding-bottom: 3px;
+    margin-bottom: 8px;
 }
+
+/*
+   Tab-nav: pipe-separated inline links, like the real 2006 feed sub-nav.
+   "top today | upcoming"
+*/
 .tab-nav {
-    font-size: 85%;
-    margin-bottom: 12px;
-    border-bottom: 1px solid #cccccc;
-    padding-bottom: 0;
+    font-size: 10px;
+    margin-bottom: 10px;
+    color: #888888;
+    border-bottom: 1px solid #e0e0e0;
+    padding-bottom: 4px;
 }
 .tab-nav a {
-    display: inline-block;
-    padding: 4px 12px;
-    color: #555555;
-    font-size: 11px;
-    border: 1px solid #cccccc;
-    border-bottom: none;
-    background: #e8e8e8;
-    margin-right: 2px;
-    position: relative;
-    bottom: -1px;
+    color: #004ea0;
+    font-size: 10px;
+    text-decoration: none;
 }
-.tab-nav a:hover { background: #d8d8d8; text-decoration: none; }
+.tab-nav a:hover { text-decoration: underline; }
 .tab-nav a.active {
-    background: #ffffff;
-    color: #1a2e4a;
+    color: #333333;
     font-weight: bold;
-    border-color: #aaaaaa;
+}
+/* pipe separator between links */
+.tab-nav a + a::before {
+    content: ' | ';
+    color: #cccccc;
+    font-weight: normal;
 }
 
 /* ============================================================
    ITEM DETAIL PAGE
    ============================================================ */
-.news-full .news-vibe {
-    top: 0;
-}
-.news-full .news-body {
-    padding-left: 74px;
-}
+.news-full .news-body { /* BFC already handles layout — no extra offset needed */ }
 .news-full h2 {
-    font-size: 140%;
+    font-size: 15px;
     font-weight: bold;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
     border: none;
+    line-height: 1.3;
 }
 .news-full .news-body h2 a { color: #004ea0; }
+.news-full .news-body h2 a:visited { color: #55368b; }
 
 /* ============================================================
    COMMENTS
    ============================================================ */
-#comments { margin-top: 20px; }
-#comments h2 {
-    font-size: 115%;
+#comments { margin-top: 18px; }
+#comments > h2 {
+    font-size: 13px;
     color: #1a2e4a;
     border-bottom: 2px solid #e06000;
-    padding-bottom: 4px;
-    margin-bottom: 10px;
+    padding-bottom: 3px;
+    margin-bottom: 8px;
 }
 
 #comments-list .comment {
     border-bottom: 1px solid #eeeeee;
-    padding: 8px 0;
+    padding: 6px 0;
 }
 #comments-list .comment:last-child { border-bottom: none; }
 
 .comment-info {
-    font-size: 85%;
+    font-size: 10px;
     color: #888888;
-    margin-bottom: 3px;
-    line-height: 160%;
+    margin-bottom: 2px;
+    line-height: 150%;
 }
 .comment-info .comment-author {
     font-weight: bold;
@@ -455,24 +441,24 @@ strong       { font-weight: bold; }
 .comment-info a { color: #666666; }
 
 .comment-body {
-    font-size: 85%;
+    font-size: 11px;
     line-height: 140%;
     color: #333333;
 }
 .comment-body p { margin-bottom: 0.4em; }
 
 #add-comment {
-    margin-top: 16px;
+    margin-top: 14px;
     border-top: 1px solid #cccccc;
-    padding-top: 12px;
+    padding-top: 10px;
 }
 #add-comment h3 {
-    font-size: 105%;
-    margin-bottom: 8px;
+    font-size: 12px;
+    margin-bottom: 6px;
     color: #1a2e4a;
 }
 #add-comment .login-prompt {
-    font-size: 90%;
+    font-size: 10px;
     color: #666666;
 }
 
@@ -481,23 +467,24 @@ strong       { font-weight: bold; }
    ============================================================ */
 .form-page h2 {
     border-bottom: 2px solid #e06000;
-    padding-bottom: 4px;
-    margin-bottom: 14px;
+    padding-bottom: 3px;
+    margin-bottom: 12px;
+    font-size: 13px;
 }
 .form-block {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 .form-block label {
     display: block;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: bold;
     color: #333333;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
 }
 .form-block label .hint {
     font-weight: normal;
     color: #888888;
-    font-size: 10px;
+    font-size: 9px;
 }
 .form-block input[type="text"],
 .form-block input[type="email"],
@@ -505,12 +492,12 @@ strong       { font-weight: bold; }
 .form-block input[type="url"],
 .form-block textarea,
 .form-block select {
-    width: 380px;
+    width: 320px;
     max-width: 100%;
-    padding: 4px 6px;
+    padding: 3px 5px;
     border: 1px solid #aaaaaa;
     font-family: Verdana, Arial, sans-serif;
-    font-size: 12px;
+    font-size: 11px;
     color: #333333;
     background: #ffffff;
 }
@@ -523,65 +510,56 @@ strong       { font-weight: bold; }
     border-color: #004ea0;
     outline: none;
 }
-.form-block textarea { height: 90px; resize: vertical; }
+.form-block textarea { height: 80px; resize: vertical; }
 .form-block select  { width: auto; }
 
 .btn {
-    padding: 5px 18px;
+    padding: 4px 16px;
     background: #e06000;
     color: #ffffff;
     border: 1px solid #b34d00;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: bold;
     cursor: pointer;
     font-family: Verdana, Arial, sans-serif;
 }
 .btn:hover { background: #ff7800; }
-.btn-secondary {
-    background: #666666;
-    border-color: #444444;
-}
-.btn-secondary:hover { background: #888888; }
 
 .form-errors {
     background: #fff0f0;
     border: 1px solid #ffaaaa;
-    padding: 8px 12px;
-    margin-bottom: 12px;
-    font-size: 12px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    font-size: 11px;
     color: #cc0000;
 }
-.form-errors ul { margin: 4px 0 0 16px; list-style: disc; }
+.form-errors ul { margin: 3px 0 0 14px; list-style: disc; }
 
 .form-note {
-    font-size: 11px;
+    font-size: 10px;
     color: #666666;
-    margin-top: 8px;
+    margin-top: 6px;
 }
 .form-note a { color: #004ea0; }
 
 /* ============================================================
    COMPACT VIEW OVERRIDES
-   (matches digg-compact.css structure, renamed selectors)
    ============================================================ */
-#style-switcher a#normal { display: block !important; }
-#style-switcher a#compact { display: none !important; }
-
-.news-body .news-submitted { font-size: 85%; }
+.news-body .news-submitted { font-size: 10px; }
 
 /* ============================================================
    FOOTER
    ============================================================ */
 #footer-bar {
-    background: #1a2e4a;
-    border-top: 3px solid #e06000;
-    padding: 8px 14px;
+    background: #16243a;
+    border-top: 2px solid #e06000;
+    padding: 6px 12px;
     text-align: center;
-    font-size: 10px;
-    color: #8aa8c8;
+    font-size: 9px;
+    color: #7898b8;
     clear: both;
 }
-#footer-bar a { color: #8aa8c8; }
+#footer-bar a { color: #7898b8; }
 #footer-bar a:hover { color: #ffffff; }
 
 /* ============================================================
@@ -590,9 +568,9 @@ strong       { font-weight: bold; }
 .notice {
     background: #fffbe6;
     border: 1px solid #e0c040;
-    padding: 8px 12px;
-    margin-bottom: 12px;
-    font-size: 12px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    font-size: 11px;
     color: #665500;
 }
 .notice.success {

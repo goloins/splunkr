@@ -12,7 +12,7 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [x] Registration/login/logout scaffolding
 - [x] SQL baseline schema
 - [x] `.htaccess` route mapping
-- [ ] Fix remaining homepage TODO markers and visual parity details
+- [x] Fix remaining homepage TODO markers and visual parity details
 
 ### M1 - core product loop
 - [x] Submit link page (`submit.php`) + validation

@@ -80,6 +80,9 @@ $page_title = isset($page_title) ? $page_title . ' — ' . SITE_NAME : SITE_NAME
         <li id="main-vibe"><a href="<?php echo SITE_URL; ?>/submit">+ vibe a link!</a></li>
         <li id="main-home"><a href="<?php echo SITE_URL; ?>/">top stories</a></li>
         <li id="main-upcoming"><a href="<?php echo SITE_URL; ?>/upcoming">upcoming</a></li>
+        <?php if (is_logged_in()): ?>
+        <li id="main-saved"><a href="<?php echo SITE_URL; ?>/saved">saved stories</a></li>
+        <?php endif; ?>
     </ul>
     <div class="sidebar-section">
         <h4>categories</h4>
@@ -90,7 +93,10 @@ $page_title = isset($page_title) ? $page_title . ' — ' . SITE_NAME : SITE_NAME
         </ul>
     </div>
     <div class="sidebar-section">
-        <a class="rss" href="<?php echo SITE_URL; ?>/rss/">RSS feed</a>
+        <a class="rss" href="<?php echo SITE_URL; ?>/rss/">&#187; site rss feed</a>
+        <?php if (is_logged_in()): ?>
+        <br/><a class="rss" href="<?php echo SITE_URL; ?>/rss/user/<?php echo rawurlencode(current_user()['username']); ?>">&#187; my submissions rss</a>
+        <?php endif; ?>
     </div>
 </div><!-- /#sidebar -->
 
