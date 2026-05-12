@@ -13,6 +13,7 @@ if (!is_logged_in()) {
 
 require_admin();
 
+$errors = [];
 $status = $_GET['status'] ?? 'pending';
 if (!in_array($status, ['pending', 'dismissed', 'acted'], true)) {
     $status = 'pending';
@@ -24,9 +25,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
     if ($id > 0 && in_array($action, ['dismissed', 'acted'], true)) {
         review_moderation_item($id, $action, (int) current_user()['id']);
+    } elseif ($id > 0 && in_array($action, ['ban_user', 'ban_ip', 'ban_domain'], true)) {
+        $result = apply_moderation_quick_action($id, $action, (int) current_user()['id']);
+        if (!$result['ok']) {
+            $errors[] = $result['error'];
+        }
     }
-    header('Location: ' . SITE_URL . '/admin/modqueue?status=' . urlencode($status));
-    exit;
+    if (empty($errors)) {
+        header('Location: ' . SITE_URL . '/admin/modqueue?status=' . urlencode($status));
+        exit;
+    }
 }
 
 $items = fetch_moderation_items('mod', $status, 300);
@@ -39,6 +47,16 @@ include dirname(__DIR__) . '/includes/header.php';
 
 <div class="admin-panel">
     <p class="admin-note">review policy-blocked write attempts and moderation events.</p>
+
+    <?php if ($errors): ?>
+    <div class="form-errors">
+        <ul>
+        <?php foreach ($errors as $error): ?>
+            <li><?php echo htmlspecialchars($error); ?></li>
+        <?php endforeach; ?>
+        </ul>
+    </div>
+    <?php endif; ?>
 
     <div class="tab-nav">
         <a class="<?php echo $status === 'pending' ? 'active' : ''; ?>" href="<?php echo SITE_URL; ?>/admin/modqueue?status=pending">pending</a>
@@ -81,6 +99,24 @@ include dirname(__DIR__) . '/includes/header.php';
                         <input type="hidden" name="id" value="<?php echo (int) $item['id']; ?>"/>
                         <input type="hidden" name="action" value="acted"/>
                         <button type="submit" class="tool">mark acted</button>
+                    </form>
+                    <form method="post" action="<?php echo SITE_URL; ?>/admin/modqueue?status=<?php echo urlencode($status); ?>" class="admin-inline-form">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="id" value="<?php echo (int) $item['id']; ?>"/>
+                        <input type="hidden" name="action" value="ban_user"/>
+                        <button type="submit" class="tool" onclick="return confirm('Ban user from this queue item?');">ban user</button>
+                    </form>
+                    <form method="post" action="<?php echo SITE_URL; ?>/admin/modqueue?status=<?php echo urlencode($status); ?>" class="admin-inline-form">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="id" value="<?php echo (int) $item['id']; ?>"/>
+                        <input type="hidden" name="action" value="ban_ip"/>
+                        <button type="submit" class="tool" onclick="return confirm('Ban IP from this queue item?');">ban ip</button>
+                    </form>
+                    <form method="post" action="<?php echo SITE_URL; ?>/admin/modqueue?status=<?php echo urlencode($status); ?>" class="admin-inline-form">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="id" value="<?php echo (int) $item['id']; ?>"/>
+                        <input type="hidden" name="action" value="ban_domain"/>
+                        <button type="submit" class="tool" onclick="return confirm('Ban domain from this queue item?');">ban domain</button>
                     </form>
                     <?php else: ?>
                     <span class="admin-muted">reviewed by <?php echo htmlspecialchars($item['reviewed_by_username'] ?: 'n/a'); ?></span>

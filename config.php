@@ -28,6 +28,8 @@ define('DEFAULT_THUMBNAIL', SITE_URL . '/img/default_thumbnail.png');
 define('SUBMIT_RATE_LIMIT', 5);      // max submissions per user per hour
 define('DOMAIN_RATE_LIMIT', 3);      // max submissions from same domain per 24 hours (site-wide)
 define('KNOWN_GOOD_BOTS', ['googlebot', 'archivebot']);
+define('MODQUEUE_DEDUPE_WINDOW_MINUTES', 10);
+define('MODQUEUE_RATE_LIMIT_PER_HOUR', 60);
 
 // default categories
 $categories = [
@@ -754,6 +756,51 @@ function enqueue_moderation_item(
 ): bool {
     global $pdo;
     $user = function_exists('current_user') ? current_user() : null;
+    $user_id = ($user && isset($user['id'])) ? (int) $user['id'] : null;
+    $username = ($user && isset($user['username'])) ? (string) $user['username'] : null;
+    $ip = request_ip_address();
+    $ua = request_user_agent();
+    $excerpt = trim($content_excerpt);
+
+    $dedupe = $pdo->prepare(
+        'SELECT COUNT(*) FROM moderation_queue
+         WHERE queue_type = :queue_type
+           AND status = :status
+           AND item_type = :item_type
+           AND reason_code = :reason_code
+           AND COALESCE(item_id, 0) = :item_id
+           AND COALESCE(user_id, 0) = :user_id
+           AND COALESCE(ip_address, "") = :ip_address
+           AND created_at > DATE_SUB(NOW(), INTERVAL :mins MINUTE)'
+    );
+    $dedupe->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
+    $dedupe->bindValue(':status', 'pending', PDO::PARAM_STR);
+    $dedupe->bindValue(':item_type', $item_type, PDO::PARAM_STR);
+    $dedupe->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $dedupe->bindValue(':item_id', $item_id ?? 0, PDO::PARAM_INT);
+    $dedupe->bindValue(':user_id', $user_id ?? 0, PDO::PARAM_INT);
+    $dedupe->bindValue(':ip_address', $ip, PDO::PARAM_STR);
+    $dedupe->bindValue(':mins', MODQUEUE_DEDUPE_WINDOW_MINUTES, PDO::PARAM_INT);
+    $dedupe->execute();
+    if ((int) $dedupe->fetchColumn() > 0) {
+        return true;
+    }
+
+    $rate = $pdo->prepare(
+        'SELECT COUNT(*) FROM moderation_queue
+         WHERE queue_type = :queue_type
+           AND reason_code = :reason_code
+           AND COALESCE(ip_address, "") = :ip_address
+           AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)'
+    );
+    $rate->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
+    $rate->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $rate->bindValue(':ip_address', $ip, PDO::PARAM_STR);
+    $rate->execute();
+    if ((int) $rate->fetchColumn() >= MODQUEUE_RATE_LIMIT_PER_HOUR) {
+        return true;
+    }
+
     $stmt = $pdo->prepare(
         'INSERT INTO moderation_queue
          (queue_type, status, item_type, item_id, user_id, username, ip_address, user_agent, reason_code, reason_text, content_excerpt, meta_json, created_at)
@@ -767,23 +814,132 @@ function enqueue_moderation_item(
     } else {
         $stmt->bindValue(':item_id', $item_id, PDO::PARAM_INT);
     }
-    if ($user && isset($user['id'])) {
-        $stmt->bindValue(':user_id', (int) $user['id'], PDO::PARAM_INT);
-        $stmt->bindValue(':username', (string) ($user['username'] ?? ''), PDO::PARAM_STR);
+    if ($user_id !== null) {
+        $stmt->bindValue(':user_id', $user_id, PDO::PARAM_INT);
+        $stmt->bindValue(':username', $username ?? '', PDO::PARAM_STR);
     } else {
         $stmt->bindValue(':user_id', null, PDO::PARAM_NULL);
         $stmt->bindValue(':username', null, PDO::PARAM_NULL);
     }
-    $stmt->bindValue(':ip_address', request_ip_address() ?: null, request_ip_address() === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
-    $ua = request_user_agent();
+    $stmt->bindValue(':ip_address', $ip === '' ? null : $ip, $ip === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $stmt->bindValue(':user_agent', $ua === '' ? null : mb_substr($ua, 0, 255), $ua === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $stmt->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
     $stmt->bindValue(':reason_text', mb_substr($reason_text, 0, 255), PDO::PARAM_STR);
-    $excerpt = trim($content_excerpt);
     $stmt->bindValue(':content_excerpt', $excerpt === '' ? null : mb_substr($excerpt, 0, 5000), $excerpt === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $meta_json = empty($meta) ? null : json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $stmt->bindValue(':meta_json', $meta_json, $meta_json === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     return $stmt->execute();
+}
+
+function fetch_moderation_item_by_id(int $id): ?array {
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT * FROM moderation_queue WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function extract_first_url_from_text(string $text): string {
+    if (preg_match('~https?://[^\s\)\]\>\"\']+~i', $text, $m)) {
+        return $m[0];
+    }
+    return '';
+}
+
+function find_submission_url_by_id(int $submission_id): string {
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT url FROM submissions WHERE id = :id LIMIT 1');
+    $stmt->bindValue(':id', $submission_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return (string) ($stmt->fetchColumn() ?: '');
+}
+
+function find_comment_submission_url(int $comment_id): string {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT s.url FROM comments c
+         JOIN submissions s ON s.id = c.submission_id
+         WHERE c.id = :id LIMIT 1'
+    );
+    $stmt->bindValue(':id', $comment_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return (string) ($stmt->fetchColumn() ?: '');
+}
+
+function resolve_queue_item_domain(array $item): string {
+    $meta = [];
+    if (!empty($item['meta_json'])) {
+        $decoded = json_decode((string) $item['meta_json'], true);
+        if (is_array($decoded)) {
+            $meta = $decoded;
+        }
+    }
+    if (!empty($meta['domain'])) {
+        return normalize_domain_from_input((string) $meta['domain']);
+    }
+
+    $item_type = (string) ($item['item_type'] ?? '');
+    $item_id = isset($item['item_id']) ? (int) $item['item_id'] : 0;
+    if ($item_id > 0) {
+        if (in_array($item_type, ['submission', 'vote_attempt', 'save_attempt'], true)) {
+            return normalize_domain_from_input(find_submission_url_by_id($item_id));
+        }
+        if ($item_type === 'comment') {
+            return normalize_domain_from_input(find_comment_submission_url($item_id));
+        }
+    }
+
+    return normalize_domain_from_input(extract_first_url_from_text((string) ($item['content_excerpt'] ?? '')));
+}
+
+function apply_moderation_quick_action(int $queue_id, string $action, int $admin_user_id): array {
+    $item = fetch_moderation_item_by_id($queue_id);
+    if (!$item) {
+        return ['ok' => false, 'error' => 'Queue item not found.'];
+    }
+
+    $reason = 'Queue #' . $queue_id . ' - ' . (string) ($item['reason_text'] ?? '');
+    if ($action === 'ban_user') {
+        $user_id = isset($item['user_id']) ? (int) $item['user_id'] : 0;
+        if ($user_id <= 0) {
+            return ['ok' => false, 'error' => 'No user available on this queue item.'];
+        }
+        global $pdo;
+        $stmt = $pdo->prepare('INSERT INTO banned_users (user_id, reason, created_by, created_at) VALUES (:uid, :reason, :admin, NOW())');
+        try {
+            $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
+            $stmt->bindValue(':reason', mb_substr($reason, 0, 255), PDO::PARAM_STR);
+            $stmt->bindValue(':admin', $admin_user_id, PDO::PARAM_INT);
+            $stmt->execute();
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+        }
+    } elseif ($action === 'ban_ip') {
+        $ip = (string) ($item['ip_address'] ?? '');
+        if ($ip === '') {
+            return ['ok' => false, 'error' => 'No IP available on this queue item.'];
+        }
+        $res = ban_ip_address($ip, $reason);
+        if (!$res['ok'] && $res['error'] !== 'That IP is already banned.') {
+            return $res;
+        }
+    } elseif ($action === 'ban_domain') {
+        $domain = resolve_queue_item_domain($item);
+        if ($domain === '') {
+            return ['ok' => false, 'error' => 'No domain found on this queue item.'];
+        }
+        $res = ban_domain($domain, $reason);
+        if (!$res['ok'] && $res['error'] !== 'That domain is already banned.') {
+            return $res;
+        }
+    } else {
+        return ['ok' => false, 'error' => 'Unknown quick action.'];
+    }
+
+    review_moderation_item($queue_id, 'acted', $admin_user_id);
+    return ['ok' => true];
 }
 
 function fetch_moderation_items(string $queue_type = 'mod', string $status = 'pending', int $limit = 200): array {

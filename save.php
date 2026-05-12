@@ -28,7 +28,11 @@ if ($id <= 0) {
 
 $action_block = get_action_block_reason('save');
 if ($action_block !== null) {
-    enqueue_moderation_item('mod', 'save_attempt', $id > 0 ? $id : null, 'blocked_save', $action_block, 'Save/unsave attempt blocked by policy.');
+    $domain = '';
+    if ($id > 0) {
+        $domain = normalize_domain_from_input(find_submission_url_by_id($id));
+    }
+    enqueue_moderation_item('mod', 'save_attempt', $id > 0 ? $id : null, 'blocked_save', $action_block, 'Save/unsave attempt blocked by policy.', ['domain' => $domain]);
     http_response_code(403);
     die($action_block);
 }

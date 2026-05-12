@@ -31,7 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             null,
             'blocked_submit',
             $action_block,
-            trim($form['title'] . "\n" . $form['url'] . "\n" . $form['description'])
+            trim($form['title'] . "\n" . $form['url'] . "\n" . $form['description']),
+            ['domain' => normalize_domain_from_input($form['url'])]
         );
     }
 
@@ -104,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'suspicious_submission',
                 'Submission matched suspicious phrase(s): ' . implode(', ', $suspicious_hits),
                 trim($form['title'] . "\n" . $form['url'] . "\n" . $form['description']),
-                ['hits' => $suspicious_hits]
+                ['hits' => $suspicious_hits, 'domain' => normalize_domain_from_input($form['url'])]
             );
         }
 

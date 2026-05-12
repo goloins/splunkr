@@ -42,7 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
     $action_block = get_action_block_reason('comment');
     if ($action_block !== null) {
         $comment_errors[] = $action_block;
-        enqueue_moderation_item('mod', 'comment_attempt', null, 'blocked_comment', $action_block, (string) ($_POST['comment'] ?? ''));
+        enqueue_moderation_item(
+            'mod',
+            'comment_attempt',
+            null,
+            'blocked_comment',
+            $action_block,
+            (string) ($_POST['comment'] ?? ''),
+            ['submission_id' => $id, 'domain' => normalize_domain_from_input((string) $item['url'])]
+        );
     }
     $content = trim($_POST['comment'] ?? '');
     if ($content === '') {
@@ -63,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
                 'suspicious_comment',
                 'Comment matched suspicious phrase(s): ' . implode(', ', $suspicious_hits),
                 $content,
-                ['hits' => $suspicious_hits, 'submission_id' => $id]
+                ['hits' => $suspicious_hits, 'submission_id' => $id, 'domain' => normalize_domain_from_input((string) $item['url'])]
             );
         }
         header('Location: ' . SITE_URL . '/item/' . $id . '#comments');
