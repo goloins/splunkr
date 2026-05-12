@@ -27,6 +27,7 @@ define('DEFAULT_THUMBNAIL', SITE_URL . '/img/default_thumbnail.png');
 // spam heuristics
 define('SUBMIT_RATE_LIMIT', 5);      // max submissions per user per hour
 define('DOMAIN_RATE_LIMIT', 3);      // max submissions from same domain per 24 hours (site-wide)
+define('KNOWN_GOOD_BOTS', ['googlebot', 'archivebot']);
 
 // default categories
 $categories = [
@@ -383,4 +384,295 @@ function check_wordfilter(string $text): bool {
         if (mb_strpos($lower, $phrase, 0, 'UTF-8') !== false) return true;
     }
     return false;
+}
+
+function request_ip_address(): string {
+    return trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+function request_user_agent(): string {
+    return trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+}
+
+function normalize_domain_from_input(string $input): string {
+    $input = trim($input);
+    if ($input === '') {
+        return '';
+    }
+
+    $host = preg_match('#^https?://#i', $input)
+        ? (string) parse_url($input, PHP_URL_HOST)
+        : $input;
+    $host = strtolower($host);
+    $host = preg_replace('/^www\./i', '', $host);
+    $host = preg_replace('/:\d+$/', '', $host);
+    return $host;
+}
+
+function normalize_pattern(string $value): string {
+    $value = trim($value);
+    $value = preg_replace('/\s+/u', ' ', $value);
+    return mb_strtolower($value, 'UTF-8');
+}
+
+function is_user_banned(int $user_id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT 1 FROM banned_users WHERE user_id = :uid LIMIT 1');
+    $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return (bool) $stmt->fetchColumn();
+}
+
+function is_ip_banned(?string $ip = null): bool {
+    global $pdo;
+    $ip = $ip ?? request_ip_address();
+    if ($ip === '') {
+        return false;
+    }
+    $stmt = $pdo->prepare('SELECT 1 FROM banned_ips WHERE ip_address = :ip LIMIT 1');
+    $stmt->bindValue(':ip', $ip, PDO::PARAM_STR);
+    $stmt->execute();
+    return (bool) $stmt->fetchColumn();
+}
+
+function is_domain_banned(string $url): bool {
+    global $pdo;
+    $domain = normalize_domain_from_input($url);
+    if ($domain === '') {
+        return false;
+    }
+    $stmt = $pdo->prepare('SELECT 1 FROM banned_domains WHERE domain = :domain LIMIT 1');
+    $stmt->bindValue(':domain', $domain, PDO::PARAM_STR);
+    $stmt->execute();
+    return (bool) $stmt->fetchColumn();
+}
+
+function fetch_banned_users(): array {
+    global $pdo;
+    $stmt = $pdo->query(
+        'SELECT bu.id, bu.user_id, bu.reason, bu.created_at, u.username, a.username AS admin_username
+         FROM banned_users bu
+         JOIN users u ON u.id = bu.user_id
+         JOIN users a ON a.id = bu.created_by
+         ORDER BY bu.created_at DESC'
+    );
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function ban_user_by_username(string $username, string $reason = ''): array {
+    global $pdo;
+    $user = find_user_by_username($username);
+    if (!$user) {
+        return ['ok' => false, 'error' => 'No such user exists.'];
+    }
+
+    $stmt = $pdo->prepare('INSERT INTO banned_users (user_id, reason, created_by, created_at) VALUES (:uid, :reason, :admin_id, NOW())');
+    $stmt->bindValue(':uid', (int) $user['id'], PDO::PARAM_INT);
+    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
+    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    try {
+        $stmt->execute();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return ['ok' => false, 'error' => 'That user is already banned.'];
+        }
+        throw $e;
+    }
+    return ['ok' => true];
+}
+
+function unban_user_by_id(int $user_id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM banned_users WHERE user_id = :uid');
+    $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+function fetch_banned_ips(): array {
+    global $pdo;
+    $stmt = $pdo->query(
+        'SELECT bi.id, bi.ip_address, bi.reason, bi.created_at, a.username AS admin_username
+         FROM banned_ips bi
+         JOIN users a ON a.id = bi.created_by
+         ORDER BY bi.created_at DESC'
+    );
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function ban_ip_address(string $ip, string $reason = ''): array {
+    global $pdo;
+    $ip = trim($ip);
+    if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        return ['ok' => false, 'error' => 'Enter a valid IPv4 or IPv6 address.'];
+    }
+
+    $stmt = $pdo->prepare('INSERT INTO banned_ips (ip_address, reason, created_by, created_at) VALUES (:ip, :reason, :admin_id, NOW())');
+    $stmt->bindValue(':ip', $ip, PDO::PARAM_STR);
+    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
+    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    try {
+        $stmt->execute();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return ['ok' => false, 'error' => 'That IP is already banned.'];
+        }
+        throw $e;
+    }
+    return ['ok' => true];
+}
+
+function unban_ip_address(string $ip): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM banned_ips WHERE ip_address = :ip');
+    $stmt->bindValue(':ip', $ip, PDO::PARAM_STR);
+    return $stmt->execute();
+}
+
+function fetch_banned_domains(): array {
+    global $pdo;
+    $stmt = $pdo->query(
+        'SELECT bd.id, bd.domain, bd.reason, bd.created_at, a.username AS admin_username
+         FROM banned_domains bd
+         JOIN users a ON a.id = bd.created_by
+         ORDER BY bd.created_at DESC'
+    );
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function ban_domain(string $domain, string $reason = ''): array {
+    global $pdo;
+    $domain = normalize_domain_from_input($domain);
+    if ($domain === '') {
+        return ['ok' => false, 'error' => 'Enter a valid domain.'];
+    }
+
+    $stmt = $pdo->prepare('INSERT INTO banned_domains (domain, reason, created_by, created_at) VALUES (:domain, :reason, :admin_id, NOW())');
+    $stmt->bindValue(':domain', $domain, PDO::PARAM_STR);
+    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
+    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    try {
+        $stmt->execute();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return ['ok' => false, 'error' => 'That domain is already banned.'];
+        }
+        throw $e;
+    }
+    return ['ok' => true];
+}
+
+function unban_domain(string $domain): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM banned_domains WHERE domain = :domain');
+    $stmt->bindValue(':domain', normalize_domain_from_input($domain), PDO::PARAM_STR);
+    return $stmt->execute();
+}
+
+function fetch_bot_rules(): array {
+    global $pdo;
+    $stmt = $pdo->query(
+        'SELECT id, pattern, allowed, reason, created_at
+         FROM bot_rules
+         ORDER BY allowed DESC, pattern ASC'
+    );
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function upsert_bot_rule(string $pattern, int $allowed, string $reason = ''): array {
+    global $pdo;
+    $pattern = normalize_pattern($pattern);
+    if ($pattern === '') {
+        return ['ok' => false, 'error' => 'Enter a bot pattern.'];
+    }
+
+    $stmt = $pdo->prepare('INSERT INTO bot_rules (pattern, allowed, reason, created_by, created_at) VALUES (:pattern, :allowed, :reason, :admin_id, NOW()) ON DUPLICATE KEY UPDATE allowed = VALUES(allowed), reason = VALUES(reason), created_by = VALUES(created_by), created_at = VALUES(created_at)');
+    $stmt->bindValue(':pattern', $pattern, PDO::PARAM_STR);
+    $stmt->bindValue(':allowed', $allowed ? 1 : 0, PDO::PARAM_INT);
+    $stmt->bindValue(':reason', trim($reason), PDO::PARAM_STR);
+    $stmt->bindValue(':admin_id', (int) current_user()['id'], PDO::PARAM_INT);
+    $stmt->execute();
+    return ['ok' => true];
+}
+
+function delete_bot_rule(int $id): bool {
+    global $pdo;
+    $stmt = $pdo->prepare('DELETE FROM bot_rules WHERE id = :id');
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+function user_agent_matches_patterns(string $ua, array $patterns): bool {
+    $ua = mb_strtolower($ua, 'UTF-8');
+    foreach ($patterns as $pattern) {
+        if ($pattern !== '' && mb_strpos($ua, mb_strtolower($pattern, 'UTF-8'), 0, 'UTF-8') !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function is_allowed_bot(): bool {
+    $ua = request_user_agent();
+    if ($ua === '') {
+        return false;
+    }
+
+    $rules = fetch_bot_rules();
+    foreach ($rules as $rule) {
+        if (!((int) $rule['allowed'])) {
+            continue;
+        }
+        if (user_agent_matches_patterns($ua, [$rule['pattern']])) {
+            return true;
+        }
+    }
+
+    return user_agent_matches_patterns($ua, KNOWN_GOOD_BOTS);
+}
+
+function is_blocked_bot(): bool {
+    $ua = request_user_agent();
+    if ($ua === '') {
+        return false;
+    }
+
+    $rules = fetch_bot_rules();
+    foreach ($rules as $rule) {
+        if ((int) $rule['allowed']) {
+            continue;
+        }
+        if (user_agent_matches_patterns($ua, [$rule['pattern']])) {
+            return true;
+        }
+    }
+
+    if (is_allowed_bot()) {
+        return false;
+    }
+
+    return (bool) preg_match('/\b(bot|crawler|spider|scraper|fetch|archive)\b/i', $ua);
+}
+
+function get_action_block_reason(string $context = 'write', string $submission_url = ''): ?string {
+    if (!is_logged_in()) {
+        return 'You must be logged in to do that.';
+    }
+
+    if (is_user_banned((int) current_user()['id'])) {
+        return 'This account is banned.';
+    }
+
+    if (is_ip_banned()) {
+        return 'Your IP address is banned.';
+    }
+
+    if (is_blocked_bot()) {
+        return 'Bot traffic is not allowed for this action.';
+    }
+
+    if ($context === 'submit' && $submission_url !== '' && is_domain_banned($submission_url)) {
+        return 'That submission domain is banned.';
+    }
+
+    return null;
 }

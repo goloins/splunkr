@@ -83,6 +83,10 @@ function login_user($usernameOrEmail, $password) {
         return ['ok' => false, 'error' => 'Invalid username/email or password.'];
     }
 
+    if (function_exists('is_user_banned') && is_user_banned((int) $candidate['id'])) {
+        return ['ok' => false, 'error' => 'This account is banned.'];
+    }
+
     session_regenerate_id(true);
     $_SESSION['user'] = [
         'id' => (int) $candidate['id'],
@@ -127,6 +131,16 @@ function require_admin() {
     if (!is_admin()) {
         http_response_code(403);
         die('Forbidden.');
+    }
+}
+
+function require_user_action_allowed(string $context = 'write', string $submission_url = ''): void {
+    if (function_exists('get_action_block_reason')) {
+        $block = get_action_block_reason($context, $submission_url);
+        if ($block !== null) {
+            http_response_code(403);
+            die($block);
+        }
     }
 }
 

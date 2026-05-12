@@ -22,6 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['description'] = trim($_POST['description'] ?? '');
     $form['category']    = trim($_POST['category']    ?? '');
 
+    $action_block = get_action_block_reason('submit', $form['url']);
+    if ($action_block !== null) {
+        $errors[] = $action_block;
+    }
+
     // validate
     if ($form['url'] === '') {
         $errors[] = 'A URL is required.';

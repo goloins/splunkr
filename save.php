@@ -26,6 +26,12 @@ if ($id <= 0) {
     exit;
 }
 
+$action_block = get_action_block_reason('save');
+if ($action_block !== null) {
+    http_response_code(403);
+    die($action_block);
+}
+
 // verify submission exists
 $chk = $pdo->prepare('SELECT id FROM submissions WHERE id = :id LIMIT 1');
 $chk->bindValue(':id', $id, PDO::PARAM_INT);

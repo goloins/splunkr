@@ -38,6 +38,7 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [x] User profile pages (`/users/{username}`) — submissions list, stats, member-since, per-user RSS link
 - [x] Saved stories / history
 - [x] Admin panel foundation (`/admin` + `/admin/<action>`) with database-backed wordfilter management
+- [x] Admin moderation foundation (banned domains, banned users, IP bans, bot rules)
 - [ ] Admin/mod queue for flagged content
 
 ## Open Questions

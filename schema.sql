@@ -12,6 +12,62 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS banned_users (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    created_by INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_banned_users_user (user_id),
+    KEY idx_banned_users_created (created_at),
+    CONSTRAINT fk_banned_users_user FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_banned_users_admin FOREIGN KEY (created_by)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS banned_ips (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ip_address VARCHAR(45) NOT NULL,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    created_by INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_banned_ips_ip (ip_address),
+    KEY idx_banned_ips_created (created_at),
+    CONSTRAINT fk_banned_ips_admin FOREIGN KEY (created_by)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS banned_domains (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    domain VARCHAR(253) NOT NULL,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    created_by INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_banned_domains_domain (domain),
+    KEY idx_banned_domains_created (created_at),
+    CONSTRAINT fk_banned_domains_admin FOREIGN KEY (created_by)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bot_rules (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    pattern VARCHAR(255) NOT NULL,
+    allowed TINYINT(1) NOT NULL DEFAULT 1,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    created_by INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_bot_rules_pattern (pattern),
+    KEY idx_bot_rules_allowed (allowed),
+    CONSTRAINT fk_bot_rules_admin FOREIGN KEY (created_by)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS wordfilter_rules (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     phrase VARCHAR(255) NOT NULL,

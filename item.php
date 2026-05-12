@@ -39,6 +39,10 @@ $comment_count = count($comments);
 $comment_errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
     require_csrf();
+    $action_block = get_action_block_reason('comment');
+    if ($action_block !== null) {
+        $comment_errors[] = $action_block;
+    }
     $content = trim($_POST['comment'] ?? '');
     if ($content === '') {
         $comment_errors[] = 'Comment cannot be empty.';

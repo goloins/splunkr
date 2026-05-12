@@ -39,6 +39,12 @@ if (!is_logged_in()) {
 
 require_csrf();
 
+$action_block = get_action_block_reason('vote');
+if ($action_block !== null) {
+    if ($is_ajax) json_response(['ok' => false, 'error' => 'forbidden', 'message' => $action_block], 403);
+    redirect_response(SITE_URL . '/item/' . $id);
+}
+
 $user_id = current_user()['id'];
 
 // verify story exists
