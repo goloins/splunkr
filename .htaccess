@@ -1,0 +1,17 @@
+RewriteEngine On
+
+# If the request maps to a real file or directory, serve it directly.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Canonical routes for lightweight old-school PHP pages.
+RewriteRule ^$ homepage.php [L,QSA]
+RewriteRule ^register/?$ register.php [L,QSA]
+RewriteRule ^login/?$ login.php [L,QSA]
+RewriteRule ^logout/?$ logout.php [L,QSA]
+RewriteRule ^category/([a-z0-9_-]+)/?$ category.php?slug=$1 [L,QSA]
+
+# Placeholder routes to avoid immediate 404s while features are built.
+RewriteRule ^item/([0-9]+)/?$ homepage.php [L,QSA]
+RewriteRule ^vote/([0-9]+)/?$ homepage.php [L,QSA]

@@ -1,0 +1,92 @@
+<?php
+
+/*
+    auth.php - lightweight auth/session helpers for splunkr.
+*/
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+function current_user() {
+    return $_SESSION['user'] ?? null;
+}
+
+function is_logged_in() {
+    return current_user() !== null;
+}
+
+function find_user_by_username($username) {
+    global $pdo;
+
+    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at FROM users WHERE username = :username LIMIT 1');
+    $stmt->bindValue(':username', $username, PDO::PARAM_STR);
+    $stmt->execute();
+
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function find_user_by_email($email) {
+    global $pdo;
+
+    $stmt = $pdo->prepare('SELECT id, username, email, password_hash, created_at FROM users WHERE email = :email LIMIT 1');
+    $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+    $stmt->execute();
+
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function register_user($username, $email, $password) {
+    global $pdo;
+
+    if (find_user_by_username($username) || find_user_by_email($email)) {
+        return ['ok' => false, 'error' => 'Username or email is already in use.'];
+    }
+
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+    $stmt = $pdo->prepare('INSERT INTO users (username, email, password_hash, created_at) VALUES (:username, :email, :password_hash, NOW())');
+    $stmt->bindValue(':username', $username, PDO::PARAM_STR);
+    $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+    $stmt->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+
+    if (!$stmt->execute()) {
+        return ['ok' => false, 'error' => 'Unable to create account right now.'];
+    }
+
+    $userId = (int) $pdo->lastInsertId();
+    $_SESSION['user'] = [
+        'id' => $userId,
+        'username' => $username,
+        'email' => $email
+    ];
+
+    return ['ok' => true];
+}
+
+function login_user($usernameOrEmail, $password) {
+    $candidate = filter_var($usernameOrEmail, FILTER_VALIDATE_EMAIL)
+        ? find_user_by_email($usernameOrEmail)
+        : find_user_by_username($usernameOrEmail);
+
+    if (!$candidate || !password_verify($password, $candidate['password_hash'])) {
+        return ['ok' => false, 'error' => 'Invalid username/email or password.'];
+    }
+
+    $_SESSION['user'] = [
+        'id' => (int) $candidate['id'],
+        'username' => $candidate['username'],
+        'email' => $candidate['email']
+    ];
+
+    return ['ok' => true];
+}
+
+function logout_user() {
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+}
