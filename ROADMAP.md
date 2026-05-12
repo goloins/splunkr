@@ -34,7 +34,7 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 - [x] RSS feed pages in `rss/` (site feed, per-category, per-user)
 
 ### M4 - social/community depth
-- [ ] User profile pages (`/users/{username}`) — _should include RSS link to `/rss/user/{username}` (route already live)_
+- [x] User profile pages (`/users/{username}`) — submissions list, stats, member-since, per-user RSS link
 - [x] Saved stories / history
 - [ ] Admin/mod queue for flagged content
 

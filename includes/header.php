@@ -26,6 +26,7 @@ $page_title = isset($page_title) ? $page_title . ' — ' . SITE_NAME : SITE_NAME
 <link rel="stylesheet" type="text/css" href="<?php echo SITE_URL; ?>/css/splunkr.css" title="splunkr"/>
 <link rel="shortcut icon" type="image/png" href="<?php echo SITE_URL; ?>/img/favicon.png"/>
 <link rel="alternate" type="application/rss+xml" title="<?php echo SITE_NAME; ?> top stories" href="<?php echo SITE_URL; ?>/rss/"/>
+<?php if (isset($extra_head)) echo $extra_head; ?>
 </head>
 <body>
 

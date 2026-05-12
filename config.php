@@ -188,3 +188,17 @@ function is_saved($submission_id, $user_id) {
     $stmt->execute();
     return (bool) $stmt->fetchColumn();
 }
+
+// aggregate stats for a user profile page
+function fetch_user_stats($user_id) {
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) AS total_submissions,
+                COALESCE(SUM(votes), 0) AS total_vibes_received
+         FROM submissions
+         WHERE submitted_by = :uid'
+    );
+    $stmt->bindValue(':uid', (int) $user_id, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
