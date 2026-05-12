@@ -7,20 +7,20 @@ Current goal: preserve the old-school submission and voting vibe while keeping t
 ## Current Status
 
 Implemented:
-- Homepage feed (`homepage.php`) with story list + category links
-- Category feed page (`category.php`) using `fetch_items($category)`
-- Basic account creation and login pages (`register.php`, `login.php`)
-- Session-based auth helpers (`auth.php`) and logout endpoint (`logout.php`)
-- URL rewrites (`.htaccess`) for clean routes
-- Baseline database schema (`schema.sql`)
+- Homepage, category, upcoming, item detail, and saved-stories pages
+- Registration/login/logout with session auth and CSRF protection
+- Story submit flow, comments, and voting (`vibe`) endpoints
+- RSS feeds: site-wide, per-category, and per-user
+- User profile pages (`/users/{username}`)
+- Admin panel (`/admin/<action>`) with moderation tooling
+- Moderation queues (`mod` and `suspicious`) with review workflows
+- Anti-abuse controls: rate limit, domain cooldown, bot rules, user/IP/domain bans
 
-Still missing / incomplete:
-- Real story submission flow
-- Item detail page with comment thread UI
-- Vote endpoint that writes to `votes` and updates `submissions.votes`
-- CSRF protection on auth and write actions
-- Rate limiting and anti-spam controls
-- Styling/JS for stronger 2006 Digg clone fidelity
+Still open:
+- Login attempt throttling
+- Optional email verification
+- Category side rail/date-range filters
+- Extended moderation queue actions (future improvements)
 
 ## Quick Start
 
@@ -35,25 +35,58 @@ Still missing / incomplete:
 5. Open the site root and verify:
    - `/` homepage
    - `/category/technology`
+   - `/upcoming`
+   - `/item/{id}`
+   - `/saved`
+   - `/users/{username}`
    - `/register`
    - `/login`
+   - `/admin` (admin users only)
 
 ## Route Map
 
 - `/` -> `homepage.php`
 - `/category/{slug}` -> `category.php?slug={slug}`
+- `/upcoming` -> `upcoming.php`
+- `/item/{id}` -> `item.php?id={id}`
+- `/vote/{id}` -> `vote.php?id={id}`
+- `/save/{id}` -> `save.php?id={id}`
+- `/saved` -> `saved.php`
+- `/submit` -> `submit.php`
+- `/users/{username}` -> `users.php?username={username}`
+- `/rss` -> `rss/index.php`
+- `/rss/category/{slug}` -> `rss/category.php?slug={slug}`
+- `/rss/user/{username}` -> `rss/user.php?username={username}`
+- `/admin` -> `admin/index.php`
+- `/admin/{action}` -> `admin/{action}.php`
 - `/register` -> `register.php`
 - `/login` -> `login.php`
 - `/logout` -> `logout.php`
 
+## Moderation and Abuse Controls
+
+- Banned users (`banned_users`)
+- IP bans (`banned_ips`)
+- Banned submission domains (`banned_domains`)
+- Bot allow/block rules (`bot_rules`)
+- Hard word filter (`wordfilter_rules`)
+- Suspicious phrase rules (`suspicious_rules`)
+- Moderation queue (`moderation_queue`) with `pending/dismissed/acted` states
+
+See `MODERATION-TOOLS.md` for the full moderation architecture and admin workflows.
+
 ## Security Notes
 
-This is currently a lightweight baseline and not production-hardened yet.
-Before production use, implement:
-- CSRF tokens for all POST forms
-- Brute-force protections for login
-- Strong validation/sanitization around submission URLs/content
-- Secure session settings (`httponly`, `secure`, `samesite`)
+Current safeguards include:
+- CSRF tokens on write actions
+- Secure session cookie flags and session ID regeneration on auth
+- Password hashing with `password_hash`/`password_verify`
+- Policy enforcement checks before write actions
+
+Before production use, still add:
+- Login brute-force throttling and lockout strategy
+- Auditing/alerting around moderation actions
+- Operational backup and restore procedures
 
 ## Project Tracking
 

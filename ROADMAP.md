@@ -23,7 +23,7 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 
 ### M2 - anti-abuse + trust
 - [x] CSRF tokens for all write actions
-- [x] Basic spam heuristics: per-user rate limit, domain cooldown, word filter (`wordfilter.txt`)
+- [x] Basic spam heuristics: per-user rate limit, domain cooldown, DB-backed word filter
 - [ ] Login attempt throttling
 - [ ] Optional email verification
 
@@ -50,6 +50,6 @@ Build a close clone of old Digg (circa 2006), but lightweight enough to deploy o
 
 ## Suggested Next Build Order
 
-1. Build submit + item + vote endpoints as one coherent vertical slice.
-2. Add CSRF + login throttling before exposing write actions publicly.
-3. Backfill styles and era-appropriate UI once the data loop is stable.
+1. Add login attempt throttling and lockout policy.
+2. Add moderator audit logging/report exports for queue actions.
+3. Backfill category rail/date filters and remaining visual fidelity passes.
