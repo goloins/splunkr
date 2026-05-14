@@ -11,8 +11,8 @@
 // database configuration
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'splunkr');
-define('DB_USER', 'root');
-define('DB_PASS', 'password');
+define('DB_USER', 'splunkr');
+define('DB_PASS', 'splunkr');
 
 // other configuration
 define('SITE_NAME', 'splunkr');
@@ -53,6 +53,40 @@ try {
 }   
 
 // functions! everyone loves em!
+
+function splunk_strtolower(string $value): string {
+    if (function_exists('mb_strtolower')) {
+        return mb_strtolower($value, 'UTF-8');
+    }
+
+    return strtolower($value);
+}
+
+function splunk_strpos(string $haystack, string $needle, int $offset = 0) {
+    if (function_exists('mb_strpos')) {
+        return mb_strpos($haystack, $needle, $offset, 'UTF-8');
+    }
+
+    return strpos($haystack, $needle, $offset);
+}
+
+function splunk_substr(string $value, int $start, ?int $length = null): string {
+    if (function_exists('mb_substr')) {
+        return $length === null
+            ? mb_substr($value, $start, null, 'UTF-8')
+            : mb_substr($value, $start, $length, 'UTF-8');
+    }
+
+    return $length === null ? substr($value, $start) : substr($value, $start, $length);
+}
+
+function splunk_strlen(string $value): int {
+    if (function_exists('mb_strlen')) {
+        return mb_strlen($value, 'UTF-8');
+    }
+
+    return strlen($value);
+}
 
 /*
     fetch_items - this fetches all `submissions` from the database, 
@@ -299,8 +333,7 @@ function add_comment($submission_id, $user_id, $content) {
     return $stmt->execute();
 }
 
-//comments support markdown
-function render_comment($content) {
+function render_markup($content) {
     // 1. Escape all HTML — no raw HTML passthrough ever.
     $s = htmlspecialchars($content, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
@@ -365,6 +398,30 @@ function render_comment($content) {
     $s = preg_replace('/\n{2,}/', '</p><p>', $s);
     $s = str_replace("\n", '<br>', $s);
     return '<p>' . $s . '</p>';
+}
+
+function render_markup_summary($content, int $maxLength = 220) {
+    $summary = trim((string) $content);
+    if ($summary === '') {
+        return '';
+    }
+
+    // Collapse multiline/block markup down to a single text row for card views.
+    $summary = preg_replace('/\[([^\]]{1,200})\]\((https?:\/\/[^\)]{1,500})\)/u', '$1', $summary);
+    $summary = preg_replace('/[`*_>#-]+/u', '', $summary);
+    $summary = preg_replace('/\s+/u', ' ', $summary);
+    $summary = trim($summary);
+
+    if (splunk_strlen($summary) > $maxLength) {
+        $summary = rtrim(splunk_substr($summary, 0, $maxLength - 3)) . '...';
+    }
+
+    return '<p>' . htmlspecialchars($summary, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+}
+
+// comments support markdown
+function render_comment($content) {
+    return render_markup($content);
 }
 
 //category stuff
@@ -491,7 +548,7 @@ function load_wordfilter(): array {
         if ($phrase === '') {
             continue;
         }
-        $phrases[] = mb_strtolower($phrase, 'UTF-8');
+        $phrases[] = splunk_strtolower($phrase);
     }
     return $phrases;
 }
@@ -499,7 +556,7 @@ function load_wordfilter(): array {
 function normalize_wordfilter_phrase(string $phrase): string {
     $phrase = trim($phrase);
     $phrase = preg_replace('/\s+/u', ' ', $phrase);
-    return mb_strtolower($phrase, 'UTF-8');
+    return splunk_strtolower($phrase);
 }
 
 function fetch_wordfilter_rules(): array {
@@ -547,9 +604,9 @@ function delete_wordfilter_rule(int $id): bool {
 
 // Returns true if $text contains any blocked phrase (case-insensitive).
 function check_wordfilter(string $text): bool {
-    $lower = mb_strtolower($text, 'UTF-8');
+    $lower = splunk_strtolower($text);
     foreach (load_wordfilter() as $phrase) {
-        if (mb_strpos($lower, $phrase, 0, 'UTF-8') !== false) return true;
+        if (splunk_strpos($lower, $phrase) !== false) return true;
     }
     return false;
 }
@@ -580,7 +637,7 @@ function normalize_domain_from_input(string $input): string {
 function normalize_pattern(string $value): string {
     $value = trim($value);
     $value = preg_replace('/\s+/u', ' ', $value);
-    return mb_strtolower($value, 'UTF-8');
+    return splunk_strtolower($value);
 }
 
 function normalize_ban_reason(string $reason): string {
@@ -616,7 +673,7 @@ function log_mod_action(
     $stmt->bindValue(':target_username', $target_username, $target_username === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $stmt->bindValue(':target_ip', $target_ip, $target_ip === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $stmt->bindValue(':target_domain', $target_domain, $target_domain === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-    $stmt->bindValue(':reason', mb_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
+    $stmt->bindValue(':reason', splunk_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
     $stmt->bindValue(':source', $source, PDO::PARAM_STR);
     $stmt->bindValue(':source_ref', $source_ref, $source_ref === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     if ($moderator_id === null) {
@@ -877,9 +934,9 @@ function delete_bot_rule(int $id): bool {
 }
 
 function user_agent_matches_patterns(string $ua, array $patterns): bool {
-    $ua = mb_strtolower($ua, 'UTF-8');
+    $ua = splunk_strtolower($ua);
     foreach ($patterns as $pattern) {
-        if ($pattern !== '' && mb_strpos($ua, mb_strtolower($pattern, 'UTF-8'), 0, 'UTF-8') !== false) {
+        if ($pattern !== '' && splunk_strpos($ua, splunk_strtolower($pattern)) !== false) {
             return true;
         }
     }
@@ -961,7 +1018,7 @@ function fetch_suspicious_rules(): array {
 function normalize_suspicious_phrase(string $phrase): string {
     $phrase = trim($phrase);
     $phrase = preg_replace('/\s+/u', ' ', $phrase);
-    return mb_strtolower($phrase, 'UTF-8');
+    return splunk_strtolower($phrase);
 }
 
 function add_suspicious_rule(string $phrase, int $enabled = 1): array {
@@ -1003,7 +1060,7 @@ function delete_suspicious_rule(int $id): bool {
 
 function find_suspicious_hits(string $text): array {
     global $pdo;
-    $lower = mb_strtolower($text, 'UTF-8');
+    $lower = splunk_strtolower($text);
     $stmt = $pdo->query('SELECT phrase FROM suspicious_rules WHERE enabled = 1 ORDER BY phrase ASC');
     $hits = [];
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $phrase) {
@@ -1011,7 +1068,7 @@ function find_suspicious_hits(string $text): array {
         if ($phrase === '') {
             continue;
         }
-        if (mb_strpos($lower, mb_strtolower($phrase, 'UTF-8'), 0, 'UTF-8') !== false) {
+        if (splunk_strpos($lower, splunk_strtolower($phrase)) !== false) {
             $hits[] = $phrase;
         }
     }
@@ -1049,7 +1106,7 @@ function enqueue_moderation_item(
     $dedupe->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
     $dedupe->bindValue(':status', 'pending', PDO::PARAM_STR);
     $dedupe->bindValue(':item_type', $item_type, PDO::PARAM_STR);
-    $dedupe->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $dedupe->bindValue(':reason_code', splunk_substr($reason_code, 0, 100), PDO::PARAM_STR);
     $dedupe->bindValue(':item_id', $item_id ?? 0, PDO::PARAM_INT);
     $dedupe->bindValue(':user_id', $user_id ?? 0, PDO::PARAM_INT);
     $dedupe->bindValue(':ip_address', $ip, PDO::PARAM_STR);
@@ -1067,7 +1124,7 @@ function enqueue_moderation_item(
            AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)'
     );
     $rate->bindValue(':queue_type', $queue_type, PDO::PARAM_STR);
-    $rate->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $rate->bindValue(':reason_code', splunk_substr($reason_code, 0, 100), PDO::PARAM_STR);
     $rate->bindValue(':ip_address', $ip, PDO::PARAM_STR);
     $rate->execute();
     if ((int) $rate->fetchColumn() >= MODQUEUE_RATE_LIMIT_PER_HOUR) {
@@ -1095,10 +1152,10 @@ function enqueue_moderation_item(
         $stmt->bindValue(':username', null, PDO::PARAM_NULL);
     }
     $stmt->bindValue(':ip_address', $ip === '' ? null : $ip, $ip === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
-    $stmt->bindValue(':user_agent', $ua === '' ? null : mb_substr($ua, 0, 255), $ua === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
-    $stmt->bindValue(':reason_code', mb_substr($reason_code, 0, 100), PDO::PARAM_STR);
-    $stmt->bindValue(':reason_text', mb_substr($reason_text, 0, 255), PDO::PARAM_STR);
-    $stmt->bindValue(':content_excerpt', $excerpt === '' ? null : mb_substr($excerpt, 0, 5000), $excerpt === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':user_agent', $ua === '' ? null : splunk_substr($ua, 0, 255), $ua === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':reason_code', splunk_substr($reason_code, 0, 100), PDO::PARAM_STR);
+    $stmt->bindValue(':reason_text', splunk_substr($reason_text, 0, 255), PDO::PARAM_STR);
+    $stmt->bindValue(':content_excerpt', $excerpt === '' ? null : splunk_substr($excerpt, 0, 5000), $excerpt === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
     $meta_json = empty($meta) ? null : json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $stmt->bindValue(':meta_json', $meta_json, $meta_json === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
     return $stmt->execute();
@@ -1186,7 +1243,7 @@ function apply_moderation_quick_action(int $queue_id, string $action, int $admin
         $stmt = $pdo->prepare('INSERT INTO banned_users (user_id, reason, created_by, created_at) VALUES (:uid, :reason, :admin, NOW())');
         try {
             $stmt->bindValue(':uid', $user_id, PDO::PARAM_INT);
-            $stmt->bindValue(':reason', mb_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
+            $stmt->bindValue(':reason', splunk_substr(normalize_ban_reason($reason), 0, 255), PDO::PARAM_STR);
             $stmt->bindValue(':admin', $admin_user_id, PDO::PARAM_INT);
             $stmt->execute();
         } catch (PDOException $e) {

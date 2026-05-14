@@ -47,11 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($form['title'] === '') {
         $errors[] = 'A title is required.';
-    } elseif (mb_strlen($form['title']) > MAX_TITLE_LENGTH) {
+    } elseif (splunk_strlen($form['title']) > MAX_TITLE_LENGTH) {
         $errors[] = 'Title must be ' . MAX_TITLE_LENGTH . ' characters or fewer.';
     }
 
-    if (mb_strlen($form['description']) > MAX_DESCRIPTION_LENGTH) {
+    if (splunk_strlen($form['description']) > MAX_DESCRIPTION_LENGTH) {
         $errors[] = 'Description must be ' . MAX_DESCRIPTION_LENGTH . ' characters or fewer.';
     }
 

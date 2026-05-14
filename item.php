@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in()) {
     $content = trim($_POST['comment'] ?? '');
     if ($content === '') {
         $comment_errors[] = 'Comment cannot be empty.';
-    } elseif (mb_strlen($content) > 3000) {
+    } elseif (splunk_strlen($content) > 3000) {
         $comment_errors[] = 'Comment is too long (max 3000 characters).';
     } elseif (check_wordfilter($content)) {
         $comment_errors[] = 'Your comment contains prohibited content.';
@@ -140,7 +140,7 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
             <span class="tool">category: <a href="<?php echo SITE_URL . '/category/' . $item['category']; ?>"><?php echo htmlspecialchars(resolve_category_name($item['category'])); ?></a></span>
         </p>
         <?php if ($item['description'] !== ''): ?>
-        <p><?php echo nl2br(htmlspecialchars($item['description'])); ?></p>
+        <?php echo render_markup($item['description']); ?>
         <?php endif; ?>
         <div class="news-details">
             <a href="#comments" class="tool comments"><?php echo $comment_count; ?> comment<?php echo $comment_count !== 1 ? 's' : ''; ?></a>

@@ -88,7 +88,7 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
             &mdash; <?php echo htmlspecialchars($item['created_at']); ?>
         </p>
         <?php if ($item['description'] !== ''): ?>
-        <p><?php echo htmlspecialchars($item['description']); ?></p>
+        <?php echo render_markup_summary($item['description']); ?>
         <?php endif; ?>
         <div class="news-details">
             <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" class="tool comments"><?php echo (int) count_submission_comments($item['id']); ?> comments</a>

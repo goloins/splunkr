@@ -95,11 +95,21 @@ function _fadeCount(id, dir, cb) {
 function vibeUp(id, shade) {
     var linkEl  = document.getElementById('diglink' + id);
     var countEl = document.getElementById('vibes-strong-' + id);
+    var formEl  = document.getElementById('vibeform' + id);
+    var anchorEl = linkEl ? linkEl.querySelector('a') : null;
+    var voteUrl = '';
+
+    if (formEl && formEl.action) {
+        voteUrl = formEl.action;
+    } else if (anchorEl && anchorEl.href) {
+        voteUrl = anchorEl.href;
+    } else {
+        voteUrl = '/vote/' + encodeURIComponent(id);
+    }
 
     if (!window.fetch) {
         // no-JS fallback: submit the hidden form if present
-        var frm = document.getElementById('vibeform' + id);
-        if (frm) frm.submit();
+        if (formEl) formEl.submit();
         return;
     }
 
@@ -116,7 +126,7 @@ function vibeUp(id, shade) {
         }
     }
 
-    fetch('/vote/' + encodeURIComponent(id), {
+    fetch(voteUrl, {
         method:  'POST',
         headers: {
             'Content-Type':     'application/x-www-form-urlencoded',
@@ -165,7 +175,7 @@ function vibeUp(id, shade) {
     })
     .catch(function () {
         // network error — fall back to redirect
-        window.location.href = '/vote/' + id;
+        window.location.href = voteUrl;
     });
 }
 

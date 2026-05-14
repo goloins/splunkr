@@ -78,7 +78,7 @@ if (empty($items)): ?>
                 title="<?php echo htmlspecialchars($item['title']); ?>">via <?php echo htmlspecialchars(parse_url($item['url'], PHP_URL_HOST) ?: $item['url']); ?></a>)
         </p>
         <?php if ($item['description'] !== ''): ?>
-        <p><?php echo htmlspecialchars($item['description']); ?></p>
+        <?php echo render_markup_summary($item['description']); ?>
         <?php endif; ?>
         <div class="news-details">
             <a href="<?php echo SITE_URL . '/item/' . (int) $item['id']; ?>" class="tool comments"><?php echo (int) count_submission_comments($item['id']); ?> comments</a>
