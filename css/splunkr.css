@@ -306,6 +306,7 @@ strong    { font-weight: bold; }
 */
 .news-body {
     overflow: hidden;
+    padding-left: 4px;
 }
 .news-body h3 {
     font-size: 13px;
