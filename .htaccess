@@ -1,12 +1,16 @@
 RewriteEngine On
 
+# Canonical homepage route. In per-directory rewrite context, the site root is
+# an empty path, and the document root itself is a real directory, so this must
+# run before the -f/-d short-circuit.
+RewriteRule ^$ homepage.php [L,QSA]
+
 # If the request maps to a real file or directory, serve it directly.
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
 # Canonical routes.
-RewriteRule ^/$ homepage.php [L,QSA]
 RewriteRule ^register/?$ register.php [L,QSA]
 RewriteRule ^login/?$ login.php [L,QSA]
 RewriteRule ^logout/?$ logout.php [L,QSA]
