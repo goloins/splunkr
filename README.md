@@ -17,6 +17,7 @@ Implemented:
 - Admin panel (`/admin/<action>`) with moderation tooling
 - Moderation queues (`mod` and `suspicious`) with review workflows
 - Anti-abuse controls: rate limit, domain cooldown, bot rules, user/IP/domain bans
+- Search with operators: `-word`, `user:`, `cat:`, `before:`
 
 Still open:
 - Login attempt throttling
@@ -55,6 +56,7 @@ Still open:
 - `/save/{id}` -> `save.php?id={id}`
 - `/saved` -> `saved.php`
 - `/submit` -> `submit.php`
+- `/search` -> `search.php`
 - `/users/{username}` -> `users.php?username={username}`
 - `/rss` -> `rss/index.php`
 - `/rss/category/{slug}` -> `rss/category.php?slug={slug}`
@@ -85,6 +87,28 @@ Still open:
 - Public moderation audit trail (`mod_actions`) with masked IPs
 
 See `MODERATION-TOOLS.md` for the full moderation architecture and admin workflows.
+
+## Search
+
+Access the search page at `/search`. The search supports the following operators:
+
+- **Basic keywords**: Enter words to search titles and descriptions. Multiple keywords are combined with AND logic.
+  - Example: `python tutorial` finds posts with both "python" AND "tutorial"
+
+- **-word (exclude)**: Prefix with a hyphen to exclude results containing that word.
+  - Example: `javascript -react` finds posts about javascript but excludes those mentioning react
+
+- **user:<username>**: Filter to posts submitted by a specific user.
+  - Example: `user:alice` shows only posts submitted by alice
+
+- **cat:<category>**: Filter to a specific category.
+  - Example: `cat:technology` shows only posts in the technology category
+
+- **before:<date>**: Filter to submissions before a date (format: YYYY-MM-DD or MM-DD-YYYY).
+  - Example: `before:2001-09-11` or `before:09-11-2001` shows posts before that date
+
+You can combine operators:
+- Example: `python user:bob cat:technology -react` finds technology posts by bob about python, excluding react
 
 ## Security Notes
 

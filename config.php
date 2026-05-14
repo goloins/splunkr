@@ -1339,3 +1339,168 @@ function review_moderation_item(int $id, string $status, int $reviewed_by): bool
     $stmt->bindValue(':id', $id, PDO::PARAM_INT);
     return $stmt->execute();
 }
+
+// ============================================================
+// SEARCH
+// ============================================================
+
+/**
+ * Parse a search query and extract operators.
+ *
+ * Supports:
+ * - Basic keywords (searched in title and description)
+ * - -word: exclude word from results
+ * - user:<username>: filter by user
+ * - cat:<category>: filter by category
+ * - before:<date>: filter submissions before date (format: YYYY-MM-DD or MM-DD-YYYY)
+ *
+ * @param string $query The search query string
+ * @return array Array with keys: keywords, exclude, user, category, before_date
+ */
+function parse_search_query(string $query): array {
+    $query = trim($query);
+    $keywords = [];
+    $exclude = [];
+    $user = null;
+    $category = null;
+    $before_date = null;
+
+    $parts = preg_split('/\s+/', $query, -1, PREG_SPLIT_NO_EMPTY);
+
+    foreach ($parts as $part) {
+        // Exclude: -word
+        if (preg_match('/^-(.+)$/', $part, $m)) {
+            $exclude[] = $m[1];
+        }
+        // User filter: user:username
+        elseif (preg_match('/^user:(.+)$/', $part, $m)) {
+            $user = trim($m[1]);
+        }
+        // Category filter: cat:category
+        elseif (preg_match('/^cat:(.+)$/', $part, $m)) {
+            $category = trim($m[1]);
+        }
+        // Date filter: before:date
+        elseif (preg_match('/^before:(.+)$/', $part, $m)) {
+            $before_date = trim($m[1]);
+        }
+        // Regular keyword
+        else {
+            $keywords[] = $part;
+        }
+    }
+
+    return [
+        'keywords' => $keywords,
+        'exclude' => $exclude,
+        'user' => $user,
+        'category' => $category,
+        'before_date' => $before_date,
+    ];
+}
+
+/**
+ * Normalize a date string to YYYY-MM-DD format.
+ * Accepts: YYYY-MM-DD or MM-DD-YYYY
+ */
+function normalize_search_date(string $date_str): ?string {
+    $date_str = trim($date_str);
+
+    // Try YYYY-MM-DD
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $date_str, $m)) {
+        $year = (int) $m[1];
+        $month = (int) $m[2];
+        $day = (int) $m[3];
+    }
+    // Try MM-DD-YYYY
+    elseif (preg_match('/^(\d{1,2})-(\d{1,2})-(\d{4})$/', $date_str, $m)) {
+        $month = (int) $m[1];
+        $day = (int) $m[2];
+        $year = (int) $m[3];
+    }
+    else {
+        return null;
+    }
+
+    // Validate
+    if ($month < 1 || $month > 12 || $day < 1 || $day > 31 || $year < 1900 || $year > 2100) {
+        return null;
+    }
+
+    return sprintf('%04d-%02d-%02d', $year, $month, $day);
+}
+
+/**
+ * Execute a search query with operators.
+ *
+ * @param array $params Parsed search parameters from parse_search_query()
+ * @param int $limit Results limit
+ * @return array Search results
+ */
+function search_submissions(array $params, int $limit = 100): array {
+    global $pdo;
+
+    $keywords = $params['keywords'] ?? [];
+    $exclude = $params['exclude'] ?? [];
+    $user = $params['user'] ?? null;
+    $category = $params['category'] ?? null;
+    $before_date = $params['before_date'] ?? null;
+
+    $where_parts = ['1=1'];
+    $bindings = [];
+
+    // Keyword search: title and description
+    if (!empty($keywords)) {
+        $keyword_where = [];
+        foreach ($keywords as $i => $kw) {
+            $key_title = ':keyword_title_' . $i;
+            $key_desc = ':keyword_desc_' . $i;
+            $bindings[$key_title] = '%' . $kw . '%';
+            $bindings[$key_desc] = '%' . $kw . '%';
+            $keyword_where[] = "(title LIKE $key_title OR description LIKE $key_desc)";
+        }
+        if (!empty($keyword_where)) {
+            $where_parts[] = '(' . implode(' AND ', $keyword_where) . ')';
+        }
+    }
+
+    // Exclude words
+    foreach ($exclude as $i => $ex) {
+        $key = ':exclude_' . $i;
+        $bindings[$key] = '%' . $ex . '%';
+        $where_parts[] = "(title NOT LIKE $key AND description NOT LIKE $key)";
+    }
+
+    // User filter
+    if ($user !== null && $user !== '') {
+        $where_parts[] = 'submitted_by IN (SELECT id FROM users WHERE username = :search_user)';
+        $bindings[':search_user'] = $user;
+    }
+
+    // Category filter
+    if ($category !== null && $category !== '') {
+        $where_parts[] = 'category = :search_category';
+        $bindings[':search_category'] = $category;
+    }
+
+    // Before date filter
+    if ($before_date !== null && $before_date !== '') {
+        $normalized = normalize_search_date($before_date);
+        if ($normalized) {
+            $where_parts[] = 'DATE(created_at) < :search_before_date';
+            $bindings[':search_before_date'] = $normalized;
+        }
+    }
+
+    $where_clause = implode(' AND ', $where_parts);
+    $sql = "SELECT * FROM submissions WHERE $where_clause ORDER BY votes DESC, created_at DESC LIMIT :limit";
+
+    $stmt = $pdo->prepare($sql);
+    foreach ($bindings as $key => $value) {
+        $stmt->bindValue($key, $value, PDO::PARAM_STR);
+    }
+    $stmt->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
