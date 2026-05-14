@@ -163,8 +163,8 @@ echo '<meta name="csrf-token" content="' . htmlspecialchars(generate_csrf_token(
         </h3>
         <p class="news-submitted">
             <?php echo htmlspecialchars($item['created_at']); ?>
-            (<a href="<?php echo htmlspecialchars($item['url']); ?>" class="simple" rel="nofollow noopener"
-                title="<?php echo htmlspecialchars($item['title']); ?>">via <?php echo htmlspecialchars(parse_url($item['url'], PHP_URL_HOST) ?: $item['url']); ?></a>)
+            (<a href="<?php echo domain_page_url($item['url']); ?>" class="simple"
+                title="show more stories from <?php echo htmlspecialchars(submission_domain_label($item['url'])); ?>">via <?php echo htmlspecialchars(submission_domain_label($item['url'])); ?></a>)
         </p>
         <?php if ($item['description'] !== ''): ?>
         <?php echo render_markup_summary($item['description']); ?>

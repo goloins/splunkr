@@ -634,6 +634,39 @@ function normalize_domain_from_input(string $input): string {
     return $host;
 }
 
+function submission_domain_label(string $url): string {
+    $domain = normalize_domain_from_input($url);
+    return $domain === '' ? trim($url) : $domain;
+}
+
+function domain_page_url(string $domain): string {
+    $domain = normalize_domain_from_input($domain);
+    return SITE_URL . '/domain/' . rawurlencode($domain);
+}
+
+function fetch_items_by_domain(string $domain, int $limit = 100): array {
+    global $pdo;
+
+    $domain = normalize_domain_from_input($domain);
+    if ($domain === '') {
+        return [];
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT * FROM submissions
+         WHERE (url LIKE :p1 OR url LIKE :p2 OR url LIKE :p3 OR url LIKE :p4)
+         ORDER BY votes DESC, created_at DESC
+         LIMIT :limit'
+    );
+    $stmt->bindValue(':p1', 'http://' . $domain . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p2', 'https://' . $domain . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p3', 'http://www.' . $domain . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':p4', 'https://www.' . $domain . '/%', PDO::PARAM_STR);
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function normalize_pattern(string $value): string {
     $value = trim($value);
     $value = preg_replace('/\s+/u', ' ', $value);
